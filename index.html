@@ -8,16 +8,17 @@
 <p>Already have an account?</p><button type="button" class="swap">Back to log in</button></div></section>
 <section id="wait" hidden><h1>Waiting for approval</h1><p>This page opens once we approve your account.</p><button class="out">Log out</button></section>
 <section id="app" hidden>
-<nav><button data-t="home" class="on">Balance</button><button data-t="new">New order</button><button data-t="orders">Orders</button><button data-t="me">Account</button><button class="out">Log out</button></nav>
-<div class="page" id="home"><h1 id="hello"></h1><div class="stats" id="stats"></div><h2>Notifications</h2><div id="notes"></div></div>
+<nav><button data-t="home" class="on">Home</button><button data-t="new">New order</button><button data-t="orders">Orders</button><button data-t="me">Account</button><button class="out">Log out</button></nav>
+<div class="page" id="home"><h1 id="hello"></h1><div class="stats" id="stats"></div><h2>Notifications</h2><div id="notes"></div><h2>Your analysis</h2><div id="insights"></div></div>
 <div class="page" id="new" hidden><h1>New order</h1><form id="order">
 <select name="product" required></select><select name="color"></select><select name="size"></select><input name="qty" type="number" min="1" value="1" required>
 <input name="sell" type="number" min="1" placeholder="Your selling price per item" required>
 <input name="customer" placeholder="Customer name" required><input name="address" placeholder="Address" required><input name="city" placeholder="City" required><input name="phone" type="tel" pattern="0[0-9]{9}" title="10 digits, starting with 0" placeholder="Phone number 1" required><input name="phone2" type="tel" pattern="0[0-9]{9}" title="10 digits, starting with 0" placeholder="Phone number 2" required><input name="note" maxlength="300" placeholder="Note for us (optional)">
 <button>Place order</button></form><div class="box" id="calc"></div></div>
 <div class="page" id="orders" hidden><h1>Orders</h1><div id="list"></div></div>
-<div class="page" id="me" hidden><h1>Payments</h1><div id="pays"></div><h2>Bank details</h2><form id="bankForm"><input name="bank" placeholder="Bank, branch, account number, name" required><button>Save details</button></form></div>
-</section></main>
+<div class="page" id="me" hidden><h1>Payments</h1><div id="pays"></div><h2>Bank details</h2><form id="bankForm"><input name="holder" placeholder="Account holder name" required><input name="bankname" placeholder="Bank" required><input name="branch" placeholder="Branch" required><input name="acc" inputmode="numeric" pattern="[0-9]{4,20}" title="Digits only" placeholder="Account number" required><button>Save details</button></form></div>
+</section><footer>© 2026 ANANMANAN<br>ananmanan.store</footer>
+</main>
 <script type="module">
 import * as A from "./app.js";
 const {$,auth,db,esc,rs}=A; A.tabs();
@@ -35,14 +36,14 @@ $("signupForm").onsubmit=e=>busy(e,async f=>{
 document.querySelectorAll(".out").forEach(b=>b.onclick=()=>A.signOut(auth).then(()=>location.reload()));
 A.onAuthStateChanged(auth,u=>{if(!u)return show("login");uid=u.uid;
  A.onSnapshot(A.doc(db,"resellers",uid),s=>{me=s.data();if(!me?.approved){subs.forEach(x=>x());started=false;return show("wait")}
-  show("app");$("hello").textContent="Hello, "+me.name;$("bankForm").bank.value=me.bank||"";if(!started)start()},fail)});
+  show("app");$("hello").textContent="Hello, "+me.name;const k=me.bank||{},f=$("bankForm").elements;f.holder.value=k.name||"";f.bankname.value=k.bank||"";f.branch.value=k.branch||"";f.acc.value=k.acc||"";if(!started)start()},fail)});
 function start(){started=true;
  const mine=n=>A.query(A.collection(db,n),A.where("uid","==",uid));
- subs=[A.onSnapshot(A.collection(db,"products"),s=>{products=A.newest(s).filter(p=>p.active);$("order").product.innerHTML=products.map(p=>`<option value="${p.id}">${esc(p.name)} (${rs(p.price)}, ${p.weight} g)</option>`).join("");opts()},fail),
+ subs=[A.onSnapshot(A.collection(db,"products"),s=>{products=A.newest(s).filter(p=>p.active);$("order").product.innerHTML=products.map(p=>`<option value="${p.id}">${esc(p.name)} (${rs(p.price)}, ${p.weight/1000} kg)</option>`).join("");opts()},fail),
  A.onSnapshot(mine("orders"),s=>{orders=A.newest(s);draw()},fail),
  A.onSnapshot(mine("payouts"),s=>{pays=A.newest(s);draw()},fail),
  A.onSnapshot(A.query(A.collection(db,"notes"),A.where("to","in",[uid,"all"])),s=>{$("notes").innerHTML=A.newest(s).map(n=>`<div class="box">${esc(n.text)}</div>`).join("")||'<p class="empty">No notifications.</p>'},fail)];}
-function draw(){$("stats").innerHTML=A.cards(A.money(orders,pays));
+function draw(){$("insights").innerHTML=A.insights(orders,"Delivered sales",o=>o.sell);$("stats").innerHTML=A.cards(A.money(orders,pays));
  $("list").innerHTML=orders.map(o=>`<article class="card"><h3>${A.item(o)}</h3>${A.steps(o.status)}
  <p>${[o.customer,o.address,o.city].map(esc).join(", ")}<br>${esc(o.phone)} / ${esc(o.phone2)}</p>
  ${A.bill(o)}<p>Your profit <b>${rs(A.profit(o))}</b><br>Ordered ${o.createdAt?.toDate().toLocaleString()??"now"}</p>
@@ -59,5 +60,5 @@ $("order").onsubmit=async e=>{e.preventDefault();const f=e.target,c=current();
  const b=e.submitter;b.disabled=true;try{
  await A.addDoc(A.collection(db,"orders"),{uid,productId:c.p.id,product:c.p.name,qty:c.qty,cost:c.p.price,sell:c.sell,grams:c.grams,delivery:c.delivery,color:f.elements.color.value,size:f.elements.size.value,customer:f.customer.value,address:f.address.value,city:f.city.value,phone:f.phone.value,phone2:f.phone2.value,note:f.note.value,status:"pending",createdAt:A.serverTimestamp()});
  f.reset();opts();alert("Order placed.")}catch(err){fail(err)}b.disabled=false};
-$("bankForm").onsubmit=e=>{e.preventDefault();A.updateDoc(A.doc(db,"resellers",uid),{bank:e.target.bank.value}).then(()=>alert("Details saved."),fail)};
+$("bankForm").onsubmit=e=>{e.preventDefault();A.updateDoc(A.doc(db,"resellers",uid),{bank:{name:e.target.holder.value,bank:e.target.bankname.value,branch:e.target.branch.value,acc:e.target.acc.value}}).then(()=>alert("Details saved."),fail)};
 </script></html>

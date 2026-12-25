@@ -1,10 +1,11 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#1438ff"><meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><title>ANANMANAN Resellers</title><link rel="stylesheet" href="style.css">
 <main>
-<section id="login" class="login"><h1>ANANMANAN resellers</h1>
-<form id="authForm"><input name="email" type="email" placeholder="Email" required><input name="pass" type="password" placeholder="Password (6+ characters)" minlength="6" required>
-<input name="name" placeholder="Name (new accounts)"><input name="phone" placeholder="Phone (new accounts)">
-<button value="in">Log in</button><button value="up">Create account</button></form></section>
+<section id="login" class="login">
+<div id="signin"><h1>Log in</h1><form id="loginForm"><input name="email" type="email" autocomplete="email" placeholder="Email" required><input name="pass" type="password" autocomplete="current-password" placeholder="Password" required><button>Log in</button></form>
+<p>New reseller?</p><button type="button" class="swap">Create an account</button></div>
+<div id="signup" hidden><h1>Create account</h1><form id="signupForm"><input name="fullname" autocomplete="name" placeholder="Full name" required><input name="phone" type="tel" pattern="0[0-9]{9}" title="10 digits, starting with 0" placeholder="Phone number" required><input name="email" type="email" autocomplete="email" placeholder="Email" required><input name="pass" type="password" autocomplete="new-password" minlength="6" placeholder="Password (6+ characters)" required><input name="pass2" type="password" autocomplete="new-password" placeholder="Type the password again" required><button>Create account</button></form>
+<p>Already have an account?</p><button type="button" class="swap">Back to log in</button></div></section>
 <section id="wait" hidden><h1>Waiting for approval</h1><p>This page opens once we approve your account.</p><button class="out">Log out</button></section>
 <section id="app" hidden>
 <nav><button data-t="home" class="on">Balance</button><button data-t="new">New order</button><button data-t="orders">Orders</button><button data-t="me">Account</button><button class="out">Log out</button></nav>
@@ -23,12 +24,14 @@ const {$,auth,db,esc,rs}=A; A.tabs();
 let uid,me,products=[],orders=[],pays=[],subs=[],started=false;
 const fail=e=>alert(e.message);
 const show=id=>["login","wait","app"].forEach(x=>$(x).hidden=x!==id);
-$("authForm").onsubmit=async e=>{e.preventDefault();const f=e.target;try{
- if(e.submitter.value==="in") return await A.signInWithEmailAndPassword(auth,f.email.value,f.pass.value);
- if(!f.elements.name.value||!f.phone.value) return alert("Enter your name and phone to create an account.");
+const busy=(e,job)=>{e.preventDefault();const b=e.submitter;b.disabled=true;job(e.target).catch(fail).finally(()=>b.disabled=false)};
+document.querySelectorAll(".swap").forEach(b=>b.onclick=()=>["signin","signup"].forEach(x=>$(x).hidden=!$(x).hidden));
+$("loginForm").onsubmit=e=>busy(e,f=>A.signInWithEmailAndPassword(auth,f.email.value,f.pass.value));
+$("signupForm").onsubmit=e=>busy(e,async f=>{
+ if(f.pass.value!==f.pass2.value) return alert("The two passwords don't match.");
  const {user}=await A.createUserWithEmailAndPassword(auth,f.email.value,f.pass.value);
- await A.setDoc(A.doc(db,"resellers",user.uid),{name:f.elements.name.value,phone:f.phone.value,email:user.email,bank:"",approved:false});
-}catch(err){fail(err)}};
+ await A.setDoc(A.doc(db,"resellers",user.uid),{name:f.fullname.value,phone:f.phone.value,email:user.email,bank:"",approved:false});
+});
 document.querySelectorAll(".out").forEach(b=>b.onclick=()=>A.signOut(auth).then(()=>location.reload()));
 A.onAuthStateChanged(auth,u=>{if(!u)return show("login");uid=u.uid;
  A.onSnapshot(A.doc(db,"resellers",uid),s=>{me=s.data();if(!me?.approved){subs.forEach(x=>x());started=false;return show("wait")}

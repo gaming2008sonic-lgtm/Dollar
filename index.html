@@ -1,0 +1,55 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ANANMANAN Resellers</title><link rel="stylesheet" href="style.css">
+<main>
+<section id="login" class="login"><h1>ANANMANAN resellers</h1>
+<form id="authForm"><input name="email" type="email" placeholder="Email" required><input name="pass" type="password" placeholder="Password (6+ characters)" minlength="6" required>
+<input name="name" placeholder="Name (new accounts)"><input name="phone" placeholder="Phone (new accounts)">
+<button value="in">Log in</button><button value="up">Create account</button></form></section>
+<section id="wait" hidden><h1>Waiting for approval</h1><p>This page opens once we approve your account.</p><button class="out">Log out</button></section>
+<section id="app" hidden>
+<nav><button data-t="home" class="on">Balance</button><button data-t="new">New order</button><button data-t="orders">Orders</button><button data-t="me">Payments and account</button><button class="out">Log out</button></nav>
+<div class="page" id="home"><h1 id="hello"></h1><div class="stats" id="stats"></div><h2>Notifications</h2><div id="notes"></div></div>
+<div class="page" id="new" hidden><h1>New order</h1><form id="order">
+<select name="product" required></select><input name="qty" type="number" min="1" value="1" required>
+<input name="sell" type="number" min="1" placeholder="Your selling price per item" required>
+<input name="customer" placeholder="Customer name" required><input name="phone" placeholder="Customer phone" required><input name="address" placeholder="Delivery address" required>
+<button>Place order</button></form><div class="box" id="calc"></div></div>
+<div class="page" id="orders" hidden><h1>Orders</h1><div id="list"></div></div>
+<div class="page" id="me" hidden><h1>Payments</h1><div id="pays"></div><h2>Bank details</h2><form id="bankForm"><input name="bank" placeholder="Bank, branch, account number, name" required><button>Save details</button></form></div>
+</section></main>
+<script type="module">
+import * as A from "./app.js";
+const {$,auth,db,esc,rs}=A; A.tabs();
+let uid,me,products=[],orders=[],pays=[],subs=[],started=false;
+const fail=e=>alert(e.message);
+const show=id=>["login","wait","app"].forEach(x=>$(x).hidden=x!==id);
+$("authForm").onsubmit=async e=>{e.preventDefault();const f=e.target;try{
+ if(e.submitter.value==="in") return await A.signInWithEmailAndPassword(auth,f.email.value,f.pass.value);
+ if(!f.elements.name.value||!f.phone.value) return alert("Enter your name and phone to create an account.");
+ const {user}=await A.createUserWithEmailAndPassword(auth,f.email.value,f.pass.value);
+ await A.setDoc(A.doc(db,"resellers",user.uid),{name:f.elements.name.value,phone:f.phone.value,email:user.email,bank:"",approved:false});
+}catch(err){fail(err)}};
+document.querySelectorAll(".out").forEach(b=>b.onclick=()=>A.signOut(auth).then(()=>location.reload()));
+A.onAuthStateChanged(auth,u=>{if(!u)return show("login");uid=u.uid;
+ A.onSnapshot(A.doc(db,"resellers",uid),s=>{me=s.data();if(!me?.approved){subs.forEach(x=>x());started=false;return show("wait")}
+  show("app");$("hello").textContent="Hello, "+me.name;$("bankForm").bank.value=me.bank||"";if(!started)start()},fail)});
+function start(){started=true;
+ const mine=n=>A.query(A.collection(db,n),A.where("uid","==",uid));
+ subs=[A.onSnapshot(A.collection(db,"products"),s=>{products=A.newest(s).filter(p=>p.active);$("order").product.innerHTML=products.map(p=>`<option value="${p.id}">${esc(p.name)} (${rs(p.price)}, ${p.weight} g)</option>`).join("");calc()},fail),
+ A.onSnapshot(mine("orders"),s=>{orders=A.newest(s);draw()},fail),
+ A.onSnapshot(mine("payouts"),s=>{pays=A.newest(s);draw()},fail),
+ A.onSnapshot(A.query(A.collection(db,"notes"),A.where("to","in",[uid,"all"])),s=>{$("notes").innerHTML=A.newest(s).map(n=>`<div class="box">${esc(n.text)}</div>`).join("")||'<p class="empty">No notifications.</p>'},fail)];}
+function draw(){$("stats").innerHTML=A.cards(A.money(orders,pays));
+ $("list").innerHTML=A.table(["Customer","Item","Customer pays","Your profit","Status"],orders.map(o=>[esc(o.customer)+"<br>"+esc(o.phone),esc(o.product)+" × "+o.qty,rs(o.sell*o.qty+o.delivery),rs(A.profit(o)),o.status]));
+ $("pays").innerHTML=A.table(["Date","Amount","Note"],pays.map(p=>[p.createdAt?.toDate().toLocaleDateString()??"",rs(p.amount),esc(p.note)]));}
+function current(){const f=$("order"),p=products.find(x=>x.id===f.product.value),qty=+f.qty.value,sell=+f.sell.value;
+ return p&&{p,qty,sell,grams:p.weight*qty,delivery:A.delivery(p.weight*qty)}}
+function calc(){const c=current();$("calc").innerHTML=c?`Our price: ${rs(c.p.price*c.qty)}<br>Delivery (${c.grams/1000} kg): ${rs(c.delivery)}<br>Customer pays: <b>${rs(c.sell*c.qty+c.delivery)}</b><br>Your profit: <b>${c.sell?rs((c.sell-c.p.price)*c.qty):"enter your price"}</b>`:"No products available yet."}
+$("order").oninput=calc;
+$("order").onsubmit=async e=>{e.preventDefault();const f=e.target,c=current();
+ if(!c||!Number.isInteger(c.qty)||c.sell<c.p.price)return alert("Your selling price cannot be below our price.");
+ const b=e.submitter;b.disabled=true;try{
+ await A.addDoc(A.collection(db,"orders"),{uid,productId:c.p.id,product:c.p.name,qty:c.qty,cost:c.p.price,sell:c.sell,grams:c.grams,delivery:c.delivery,customer:f.customer.value,phone:f.phone.value,address:f.address.value,status:"pending",createdAt:A.serverTimestamp()});
+ f.reset();calc();alert("Order placed.")}catch(err){fail(err)}b.disabled=false};
+$("bankForm").onsubmit=e=>{e.preventDefault();A.updateDoc(A.doc(db,"resellers",uid),{bank:e.target.bank.value}).then(()=>alert("Details saved."),fail)};
+</script></html>

@@ -1,0 +1,50 @@
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+export * from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+export * from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const app = initializeApp({
+  apiKey: "AIzaSyD05qBet48v4rlezQ01xImMo1fhy4HGozc",
+  authDomain: "dollar-c27e6.firebaseapp.com",
+  projectId: "dollar-c27e6",
+  storageBucket: "dollar-c27e6.firebasestorage.app",
+  messagingSenderId: "852656332883",
+  appId: "1:852656332883:web:76bc7455059252e70de6a6"
+});
+export const auth = getAuth(app), db = getFirestore(app);
+export const $ = id => document.getElementById(id);
+export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+export const rs = n => "Rs. " + Number(n || 0).toLocaleString("en-LK");
+export const delivery = g => 450 + (Math.max(1, Math.ceil(g / 1000)) - 1) * 100;
+export const profit = o => (o.sell - o.cost) * o.qty;
+export const newest = snap => snap.docs.map(d => ({ id: d.id, ...d.data() }))
+  .sort((a, b) => (b.createdAt?.seconds ?? 9e12) - (a.createdAt?.seconds ?? 9e12));
+export function money(orders, payouts) {
+  const sum = (a, f) => a.reduce((t, x) => t + f(x), 0);
+  const earned = sum(orders.filter(o => o.status === "delivered"), profit);
+  const pending = sum(orders.filter(o => ["pending", "confirmed", "shipped"].includes(o.status)), profit);
+  const paid = sum(payouts, p => p.amount);
+  return { earned, pending, paid, due: earned - paid };
+}
+export const cards = m => [["We owe", m.due], ["Paid out", m.paid], ["Earned", m.earned], ["On the way", m.pending]]
+  .map(([l, v]) => `<div class="stat"><span>${l}</span><b>${rs(v)}</b></div>`).join("");
+export const table = (heads, rows) => rows.length
+  ? `<div class="scroll"><table><tr>${heads.map(h => `<th>${h}</th>`).join("")}</tr>${rows.map(r => `<tr>${r.map((c, i) => `<td data-l="${heads[i]}">${c}</td>`).join("")}</tr>`).join("")}</table></div>`
+  : `<p class="empty">Nothing here yet.</p>`;
+const ICON = { home: "M3 11 12 3l9 8M5 10v10h14V10", new: "M12 5v14M5 12h14", orders: "M4 7l8-4 8 4v10l-8 4-8-4zM4 7l8 4 8-4M12 11v10",
+  me: "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-8 15-8 16 0", payroll: "M3 6h18v12H3zM12 14a2 2 0 100-4 2 2 0 000 4z", products: "M3 3h8l10 10-8 8L3 11zM8 8h.01",
+  notes: "M6 16v-5a6 6 0 0112 0v5l2 2H4zM10 21h4", out: "M10 4H4v16h6M9 12h12M17 8l4 4-4 4" };
+export function tabs() {
+  document.querySelectorAll("nav button").forEach(b => b.innerHTML =
+    `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[b.dataset.t || "out"]}"/></svg><span>${b.textContent}</span>`);
+  document.querySelectorAll("nav button[data-t]").forEach(b => b.onclick = () => {
+    document.querySelectorAll("nav button[data-t]").forEach(x => x.classList.toggle("on", x === b));
+    document.querySelectorAll(".page").forEach(p => p.hidden = p.id !== b.dataset.t);
+  });
+}
+export const ST = ["pending","confirmed","shipped","delivered","returned","cancelled"];
+export const item = o => esc([o.product, o.color, o.size].filter(Boolean).join(" / ")) + " × " + o.qty;
+export const steps = s => ST.indexOf(s) > 3 ? `<p class="bad">Order ${esc(s)}</p>`
+  : `<ol class="steps">${["Placed","Confirmed","Shipped","Delivered"].map((l, i) => `<li class="${i <= ST.indexOf(s) ? "done" : ""}">${l}</li>`).join("")}</ol>`;
+export const bill = o => `<p>Items (${o.qty} × ${rs(o.sell)}): ${rs(o.sell * o.qty)}<br>Delivery charge (added): + ${rs(o.delivery)}<br><b>Total to collect: ${rs(o.sell * o.qty + o.delivery)}</b></p>`;

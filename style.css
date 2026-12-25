@@ -38,3 +38,7 @@ table,tbody,tr,td{display:block}tr:first-child{display:none}
 tr{background:rgba(255,255,255,.65);border:1px solid #fff;border-radius:22px;padding:8px 14px;margin-bottom:10px}
 td{display:flex;justify-content:space-between;gap:14px;text-align:right;overflow-wrap:anywhere;padding:8px 0}td::before{content:attr(data-l);font-weight:600;text-align:left}
 }
+.stats+.card{margin-top:14px}
+.bar{display:grid;grid-template-columns:90px 1fr 30px;gap:10px;align-items:center;font-size:13px;margin:7px 0}
+.bar i{height:10px;border-radius:9px;background:#dfe5ff;overflow:hidden}.bar em{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#6f8bff,var(--blue))}
+footer{text-align:center;color:#53608f;font-size:13px;padding:30px 0 6px}

@@ -17,7 +17,12 @@ export const $ = id => document.getElementById(id);
 export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 export const rs = n => "Rs. " + Number(n || 0).toLocaleString("en-LK");
 export const delivery = g => 450 + (Math.max(1, Math.ceil(g / 1000)) - 1) * 100;
-export const profit = o => (o.sell - o.cost) * o.qty;
+export const lines = o => o.items || [o];
+export const sales = o => lines(o).reduce((t, i) => t + i.sell * i.qty, 0);
+export const costs = o => lines(o).reduce((t, i) => t + i.cost * i.qty, 0);
+export const profit = o => sales(o) - costs(o);
+const label = i => esc([i.code, i.product, i.color, i.size].filter(Boolean).join(" / ")) + " × " + i.qty;
+export const match = (o, q, s) => (!s || o.status === s) && JSON.stringify([o.customer, o.city, o.phone, o.phone2, o.waybill, lines(o).map(i => [i.code, i.product])]).toLowerCase().includes(q.trim().toLowerCase());
 export const newest = snap => snap.docs.map(d => ({ id: d.id, ...d.data() }))
   .sort((a, b) => (b.createdAt?.seconds ?? 9e12) - (a.createdAt?.seconds ?? 9e12));
 export function money(orders, payouts) {
@@ -44,20 +49,20 @@ export function tabs() {
   });
 }
 export const ST = ["pending","confirmed","shipped","delivered","returned","cancelled"];
-export const item = o => esc([o.product, o.color, o.size].filter(Boolean).join(" / ")) + " × " + o.qty;
+export const item = o => lines(o).map(label).join("<br>");
 export const steps = s => ST.indexOf(s) > 3 ? `<p class="bad">Order ${esc(s)}</p>`
   : `<ol class="steps">${["Placed","Confirmed","Shipped","Delivered"].map((l, i) => `<li class="${i <= ST.indexOf(s) ? "done" : ""}">${l}</li>`).join("")}</ol>`;
-export const bill = o => `<p>Items (${o.qty} × ${rs(o.sell)}): ${rs(o.sell * o.qty)}<br>Delivery charge (added): + ${rs(o.delivery)}<br><b>Total to collect: ${rs(o.sell * o.qty + o.delivery)}</b></p>`;
+export const bill = o => `<p>${lines(o).map(i => `${label(i)} at ${rs(i.sell)}: ${rs(i.sell * i.qty)}`).join("<br>")}<br>Items total: ${rs(sales(o))}<br>Delivery charge (added): + ${rs(o.delivery)}<br><b>Total to collect: ${rs(sales(o) + o.delivery)}</b></p>`;
 export const bankText = b => !b ? "Not added" : typeof b === "string" ? esc(b) : [b.name, b.bank, b.branch, b.acc].map(esc).join("<br>");
 const bars = rows => { const max = Math.max(1, ...rows.map(r => r[1]));
   return rows.map(([l, v]) => `<div class="bar"><span>${l}</span><i><em style="width:${v / max * 100}%"></em></i><b>${v}</b></div>`).join(""); };
 export function insights(orders, label, value) {
   const done = orders.filter(o => o.status === "delivered"), back = orders.filter(o => o.status === "returned").length;
-  const tiles = [["Total orders", orders.length], [label, rs(done.reduce((t, o) => t + value(o) * o.qty, 0))], ["Delivered", done.length],
+  const tiles = [["Total orders", orders.length], [label, rs(done.reduce((t, o) => t + value(o), 0))], ["Delivered", done.length],
     ["Delivery success", done.length + back ? Math.round(done.length / (done.length + back) * 100) + "%" : "No results yet"]];
   const days = [6, 5, 4, 3, 2, 1, 0].map(n => { const d = new Date(); d.setDate(d.getDate() - n);
     return [d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric" }), orders.filter(o => (o.createdAt?.toDate() ?? new Date()).toDateString() === d.toDateString()).length]; });
-  const top = {}; orders.filter(o => !["cancelled", "returned"].includes(o.status)).forEach(o => top[o.product] = (top[o.product] || 0) + o.qty);
+  const top = {}; orders.filter(o => !["cancelled", "returned"].includes(o.status)).flatMap(lines).forEach(i => top[i.product] = (top[i.product] || 0) + i.qty);
   const best = Object.entries(top).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([n, q]) => [esc(n), q]);
   return `<div class="stats">${tiles.map(([l, v]) => `<div class="stat"><span>${l}</span><b>${v}</b></div>`).join("")}</div>
     <div class="card"><h3>Orders in the last 7 days</h3>${bars(days)}</div>

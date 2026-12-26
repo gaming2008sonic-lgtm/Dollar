@@ -42,3 +42,5 @@ td{display:flex;justify-content:space-between;gap:14px;text-align:right;overflow
 .bar{display:grid;grid-template-columns:90px 1fr 30px;gap:10px;align-items:center;font-size:13px;margin:7px 0}
 .bar i{height:10px;border-radius:9px;background:#dfe5ff;overflow:hidden}.bar em{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#6f8bff,var(--blue))}
 footer{text-align:center;color:#53608f;font-size:13px;padding:30px 0 6px}
+#csv{margin:10px 0}.edit a{align-self:center;text-align:center;color:var(--blue);font-weight:600}
+label{display:grid;gap:4px;font-size:13px}label:has([type=checkbox]){display:flex;gap:10px;align-items:flex-start}[type=checkbox]{width:20px;min-height:20px!important;flex:none}

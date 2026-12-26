@@ -51,3 +51,6 @@ dl{display:grid;grid-template-columns:minmax(110px,auto) 1fr;gap:8px 14px;margin
 .badges{display:flex;flex-wrap:wrap;gap:8px}.badges span{padding:7px 14px;border-radius:99px;background:#e9edff;color:#66719c}.badges .got{background:var(--blue);color:#fff}
 .confetti{position:fixed;top:-12px;width:9px;height:14px;z-index:9;pointer-events:none;animation:fall 2.8s linear forwards}@keyframes fall{to{transform:translateY(105vh) rotate(720deg)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}.confetti{display:none}}
+.rank{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;padding:12px 18px;margin:8px 0;border-radius:22px;background:rgba(255,255,255,.65);border:1px solid #fff;animation:rise .5s ease both}
+.rank small{display:block;color:#66719c}.rank:first-child{background:linear-gradient(135deg,#fff6cf,#fff)}.rank.me{border:2px solid var(--blue)}
+.emblem{width:30px;height:33px;vertical-align:middle;margin-right:6px}

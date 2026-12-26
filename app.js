@@ -37,7 +37,7 @@ export const cards = m => [["We owe", m.due], ["Paid out", m.paid], ["Earned", m
 export const table = (heads, rows) => rows.length
   ? `<div class="scroll"><table><tr>${heads.map(h => `<th>${h}</th>`).join("")}</tr>${rows.map(r => `<tr>${r.map((c, i) => `<td data-l="${heads[i]}">${c}</td>`).join("")}</tr>`).join("")}</table></div>`
   : `<p class="empty">Nothing here yet.</p>`;
-const ICON = { dash: "M4 20V10M10 20V4M16 20v-7M22 20H2", home: "M3 11 12 3l9 8M5 10v10h14V10", new: "M12 5v14M5 12h14", orders: "M4 7l8-4 8 4v10l-8 4-8-4zM4 7l8 4 8-4M12 11v10",
+const ICON = { rank: "M8 4h8v5a4 4 0 01-8 0zM8 6H4c0 3 1 4 4 4M16 6h4c0 3-1 4-4 4M12 13v5M8 20h8", dash: "M4 20V10M10 20V4M16 20v-7M22 20H2", home: "M3 11 12 3l9 8M5 10v10h14V10", new: "M12 5v14M5 12h14", orders: "M4 7l8-4 8 4v10l-8 4-8-4zM4 7l8 4 8-4M12 11v10",
   me: "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-8 15-8 16 0", payroll: "M3 6h18v12H3zM12 14a2 2 0 100-4 2 2 0 000 4z", products: "M3 3h8l10 10-8 8L3 11zM8 8h.01",
   notes: "M6 16v-5a6 6 0 0112 0v5l2 2H4zM10 21h4", out: "M10 4H4v16h6M9 12h12M17 8l4 4-4 4" };
 export function tabs() {
@@ -70,6 +70,18 @@ export function insights(orders, label, value) {
     <div class="card"><h3>Best selling items</h3>${best.length ? bars(best) : "No sales yet."}</div>`;
 }
 export const PER_ORDER = 10, PER_REFERRAL = 3;
-export const LEVELS = [[0, "Starter"], [50, "Bronze"], [200, "Silver"], [500, "Gold"], [1000, "Diamond"]];
+export const LEVELS = [[0,"Bronze"],[100,"Silver"],[250,"Gold"],[500,"Platinum"],[900,"Diamond"],[1500,"Crimson"],[2300,"Iridescent"],[3500,"Grandmaster"]];
 export const level = p => LEVELS.filter(l => p >= l[0]).length - 1;
 export const refCode = id => id.slice(0, 6).toUpperCase();
+const SHADE = ["#b8733a","#98a6b8","#e3a812","#25b5a8","#3d8bff","#c4122f","#c55cff","#141c5c"];
+export const emblem = i => `<svg class="emblem" viewBox="0 0 40 44" aria-hidden="true"><path d="M20 2 37 8v14c0 10-8 17-17 20C11 39 3 32 3 22V8z" fill="${SHADE[i]}" stroke="#fff" stroke-width="2"/><path d="m20 11 3 7 8 .6-6 5 2 7.4-7-4-7 4 2-7.4-6-5 8-.6z" fill="#fff"/></svg>`;
+export function rankName(p) { const i = level(p), [base, name] = LEVELS[i], next = LEVELS[i + 1];
+  return next ? name + " " + ["I", "II", "III"][Math.floor((p - base) / (next[0] - base) * 3)] : name; }
+export const medal = i => ["👑", "🥈", "🥉"][i] || "#" + (i + 1);
+export function season(back = 0) { const d = new Date(), q = Math.floor(d.getMonth() / 3) - back,
+  start = new Date(d.getFullYear(), q * 3, 1), end = new Date(d.getFullYear(), q * 3 + 3, 1);
+  return { key: start.getFullYear() + "-Q" + (start.getMonth() / 3 + 1), start, end }; }
+export const within = (o, s) => { const d = (o.deliveredAt || o.createdAt)?.toDate() ?? new Date(); return d >= s.start && d < s.end; };
+export function madeName(id) { const n = [...id].reduce((t, c) => t * 31 + c.charCodeAt(0) >>> 0, 7);
+  return ["Swift", "Neon", "Royal", "Cosmic", "Turbo", "Mystic", "Blazing", "Silent"][n % 8] + " " + ["Falcon", "Tiger", "Comet", "Dragon", "Panther", "Phoenix", "Shark", "Wolf"][(n >>> 3) % 8] + " " + (n % 90 + 10); }
+export const rankList = (rows, me) => rows.length ? rows.map((r, i) => `<div class="rank ${r.id === me ? "me" : ""}"><b>${medal(i)}</b><span>${emblem(r.level)} ${esc(r.name)}<small>${rankName(r.total || 0)}</small></span><b>${r.points}</b></div>`).join("") : `<p class="empty">No ranks yet.</p>`;

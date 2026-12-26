@@ -4,7 +4,7 @@
 <section id="login" class="login">
 <div id="signin"><h1>Log in</h1><form id="loginForm"><input name="email" type="email" autocomplete="email" placeholder="Email" required><input name="pass" type="password" autocomplete="current-password" placeholder="Password" required><button>Log in</button></form>
 <p>New reseller?</p><button type="button" class="swap">Create an account</button></div>
-<div id="signup" hidden><h1>Create account</h1><form id="signupForm"><input name="fullname" autocomplete="name" placeholder="Full name" required><input name="phone" type="tel" pattern="0[0-9]{9}" title="10 digits, starting with 0" placeholder="Phone number" required><input name="email" type="email" autocomplete="email" placeholder="Email" required><input name="pass" type="password" autocomplete="new-password" minlength="6" placeholder="Password (6+ characters)" required><input name="pass2" type="password" autocomplete="new-password" placeholder="Type the password again" required><button>Create account</button></form>
+<div id="signup" hidden><h1>Create account</h1><form id="signupForm"><input name="fullname" autocomplete="name" placeholder="Full name" required><input name="phone" type="tel" pattern="0[0-9]{9}" title="10 digits, starting with 0" placeholder="Phone number" required><label>Date of birth<input name="dob" type="date" min="1920-01-01" max="2026-12-31" required></label><input name="nic" pattern="([0-9]{9}[VvXx]|[0-9]{12})" title="Old NIC: 9 digits and V or X. New NIC: 12 digits." placeholder="NIC number" required><label><input name="agree" type="checkbox" required> I agree to ANANMANAN storing my date of birth and NIC number to verify my account and payments.</label><input name="email" type="email" autocomplete="email" placeholder="Email" required><input name="pass" type="password" autocomplete="new-password" minlength="6" placeholder="Password (6+ characters)" required><input name="pass2" type="password" autocomplete="new-password" placeholder="Type the password again" required><button>Create account</button></form>
 <p>Already have an account?</p><button type="button" class="swap">Back to log in</button></div></section>
 <section id="wait" hidden><h1>Waiting for approval</h1><p>This page opens once we approve your account.</p><button class="out">Log out</button></section>
 <section id="app" hidden>
@@ -14,7 +14,7 @@
 <div class="box" id="calc"></div>
 <h2>2. Customer details</h2><form id="order"><input name="customer" placeholder="Customer name" required><input name="address" placeholder="Address" required><input name="city" placeholder="City" required><input name="phone" type="tel" pattern="0[0-9]{9}" title="10 digits, starting with 0" placeholder="Phone number 1" required><input name="phone2" type="tel" pattern="0[0-9]{9}" title="10 digits, starting with 0" placeholder="Phone number 2" required><input name="note" maxlength="300" placeholder="Note for us (optional)"><button>Place order</button></form></div>
 <div class="page" id="orders" hidden><h1>Orders</h1><form onsubmit="return false"><input id="q" type="search" placeholder="Search name, phone, city, item"><select id="fs"><option value="">All statuses</option><option>pending</option><option>confirmed</option><option>shipped</option><option>delivered</option><option>returned</option><option>cancelled</option></select></form><div id="list"></div></div>
-<div class="page" id="me" hidden><h1>Payments</h1><div id="pays"></div><h2>Bank details</h2><form id="bankForm"><input name="holder" placeholder="Account holder name" required><input name="bankname" placeholder="Bank" required><input name="branch" placeholder="Branch" required><input name="acc" inputmode="numeric" pattern="[0-9]{4,20}" title="Digits only" placeholder="Account number" required><button>Save details</button></form></div>
+<div class="page" id="me" hidden><h1>Payments</h1><div id="pays"></div><div id="idbox" hidden><h2>Identity details</h2><form id="idForm"><label>Date of birth<input name="dob" type="date" min="1920-01-01" max="2026-12-31" required></label><input name="nic" pattern="([0-9]{9}[VvXx]|[0-9]{12})" title="Old NIC: 9 digits and V or X. New NIC: 12 digits." placeholder="NIC number" required><label><input name="agree" type="checkbox" required> I agree to ANANMANAN storing my date of birth and NIC number to verify my account and payments.</label><button>Save identity details</button></form></div><h2>Bank details</h2><form id="bankForm"><input name="holder" placeholder="Account holder name" required><input name="bankname" placeholder="Bank" required><input name="branch" placeholder="Branch" required><input name="acc" inputmode="numeric" pattern="[0-9]{4,20}" title="Digits only" placeholder="Account number" required><button>Save details</button></form></div>
 </section><footer>© 2026 ANANMANAN<br>ananmanan.store</footer>
 </main>
 <script type="module">
@@ -29,12 +29,12 @@ $("loginForm").onsubmit=e=>busy(e,f=>A.signInWithEmailAndPassword(auth,f.email.v
 $("signupForm").onsubmit=e=>busy(e,async f=>{
  if(f.pass.value!==f.pass2.value) return alert("The two passwords don't match.");
  const {user}=await A.createUserWithEmailAndPassword(auth,f.email.value,f.pass.value);
- await A.setDoc(A.doc(db,"resellers",user.uid),{name:f.fullname.value,phone:f.phone.value,email:user.email,bank:"",approved:false});
+ await A.setDoc(A.doc(db,"resellers",user.uid),{name:f.fullname.value,phone:f.phone.value,email:user.email,dob:f.dob.value,nic:f.nic.value.toUpperCase(),bank:"",approved:false});
 });
 document.querySelectorAll(".out").forEach(b=>b.onclick=()=>A.signOut(auth).then(()=>location.reload()));
 A.onAuthStateChanged(auth,u=>{if(!u)return show("login");uid=u.uid;
  A.onSnapshot(A.doc(db,"resellers",uid),s=>{me=s.data();if(!me?.approved){subs.forEach(x=>x());started=false;return show("wait")}
-  show("app");$("hello").textContent="Hello, "+me.name;const k=me.bank||{},f=$("bankForm").elements;f.holder.value=k.name||"";f.bankname.value=k.bank||"";f.branch.value=k.branch||"";f.acc.value=k.acc||"";if(!started)start()},fail)});
+  show("app");$("idbox").hidden=!!me.nic;$("hello").textContent="Hello, "+me.name;const k=me.bank||{},f=$("bankForm").elements;f.holder.value=k.name||"";f.bankname.value=k.bank||"";f.branch.value=k.branch||"";f.acc.value=k.acc||"";if(!started)start()},fail)});
 function start(){started=true;
  const mine=n=>A.query(A.collection(db,n),A.where("uid","==",uid));
  subs=[A.onSnapshot(A.collection(db,"products"),s=>{products=A.newest(s).filter(p=>p.active);list()},fail),
@@ -68,5 +68,6 @@ $("q").oninput=$("fs").onchange=()=>draw();
 document.addEventListener("click",e=>{const {remove,cancel}=e.target.dataset;
  if(remove){cart.splice(+remove,1);calc()}
  if(cancel&&confirm("Cancel this order?"))A.updateDoc(A.doc(db,"orders",cancel),{status:"cancelled"}).catch(fail)});
+$("idForm").onsubmit=e=>{e.preventDefault();const f=e.target;A.updateDoc(A.doc(db,"resellers",uid),{dob:f.dob.value,nic:f.nic.value.toUpperCase()}).then(()=>alert("Details saved."),fail)};
 $("bankForm").onsubmit=e=>{e.preventDefault();A.updateDoc(A.doc(db,"resellers",uid),{bank:{name:e.target.holder.value,bank:e.target.bankname.value,branch:e.target.branch.value,acc:e.target.acc.value}}).then(()=>alert("Details saved."),fail)};
 </script></html>

@@ -8,14 +8,13 @@
 <p>Already have an account?</p><button type="button" class="swap">Back to log in</button></div></section>
 <section id="wait" hidden><h1>Waiting for approval</h1><p>This page opens once we approve your account.</p><button class="out">Log out</button></section>
 <section id="app" hidden>
-<nav><button data-t="home" class="on">Home</button><button data-t="new">New order</button><button data-t="orders">Orders</button><button data-t="me">Account</button><button class="out">Log out</button></nav>
+<nav><button data-t="home" class="on">Home</button><button data-t="new">New order</button><button data-t="orders">Orders</button><button data-t="me">Profile</button><button class="out">Log out</button></nav>
 <div class="page" id="home"><h1 id="hello"></h1><div class="stats" id="stats"></div><h2>Notifications</h2><div id="notes"></div><h2>Your analysis</h2><div id="insights"></div></div>
 <div class="page" id="new" hidden><h1>New order</h1><h2>1. Add items (up to 5)</h2><form id="itemForm"><input id="find" type="search" placeholder="Find by product code or name"><select name="product" required></select><select name="color"></select><select name="size"></select><input name="qty" type="number" min="1" value="1" required><input name="sell" type="number" min="1" placeholder="Your selling price per item" required><button>Add item</button></form>
 <div class="box" id="calc"></div>
 <h2>2. Customer details</h2><form id="order"><input name="customer" placeholder="Customer name" required><input name="address" placeholder="Address" required><input name="city" placeholder="City" required><input name="phone" type="tel" pattern="0[0-9]{9}" title="10 digits, starting with 0" placeholder="Phone number 1" required><input name="phone2" type="tel" pattern="0[0-9]{9}" title="10 digits, starting with 0" placeholder="Phone number 2" required><input name="note" maxlength="300" placeholder="Note for us (optional)"><button>Place order</button></form></div>
 <div class="page" id="orders" hidden><h1>Orders</h1><form onsubmit="return false"><input id="q" type="search" placeholder="Search name, phone, city, item"><select id="fs"><option value="">All statuses</option><option>pending</option><option>confirmed</option><option>shipped</option><option>delivered</option><option>returned</option><option>cancelled</option></select></form><div id="list"></div></div>
-<div class="page" id="me" hidden><h1>Payments</h1><div id="pays"></div><div id="idbox" hidden><h2>Identity details</h2><form id="idForm"><label>Date of birth<input name="dob" type="date" min="1920-01-01" max="2026-12-31" required></label><input name="nic" pattern="([0-9]{9}[VvXx]|[0-9]{12})" title="Old NIC: 9 digits and V or X. New NIC: 12 digits." placeholder="NIC number" required><label><input name="agree" type="checkbox" required> I agree to ANANMANAN storing my date of birth and NIC number to verify my account and payments.</label><button>Save identity details</button></form></div><h2>Bank details</h2><form id="bankForm"><input name="holder" placeholder="Account holder name" required><input name="bankname" placeholder="Bank" required><input name="branch" placeholder="Branch" required><input name="acc" inputmode="numeric" pattern="[0-9]{4,20}" title="Digits only" placeholder="Account number" required><button>Save details</button></form></div>
-</section><footer>© 2026 ANANMANAN<br>ananmanan.store</footer>
+<div class="page" id="me" hidden><h1>My profile</h1><div id="profile"></div><div id="idbox" hidden><h2>Identity details</h2><form id="idForm"><label>Date of birth<input name="dob" type="date" min="1920-01-01" max="2026-12-31" required></label><input name="nic" pattern="([0-9]{9}[VvXx]|[0-9]{12})" title="Old NIC: 9 digits and V or X. New NIC: 12 digits." placeholder="NIC number" required><label><input name="agree" type="checkbox" required> I agree to ANANMANAN storing my date of birth and NIC number to verify my account and payments.</label><button>Save identity details</button></form></div><h2>Bank details</h2><form id="bankForm"><input name="holder" placeholder="Account holder name" required><input name="bankname" placeholder="Bank" required><input name="branch" placeholder="Branch" required><input name="acc" inputmode="numeric" pattern="[0-9]{4,20}" title="Digits only" placeholder="Account number" required><button>Save details</button></form><h2>Payment history</h2><div id="pays"></div></div></section><footer>© 2026 ANANMANAN<br>ananmanan.store</footer>
 </main>
 <script type="module">
 import * as A from "./app.js";
@@ -34,14 +33,20 @@ $("signupForm").onsubmit=e=>busy(e,async f=>{
 document.querySelectorAll(".out").forEach(b=>b.onclick=()=>A.signOut(auth).then(()=>location.reload()));
 A.onAuthStateChanged(auth,u=>{if(!u)return show("login");uid=u.uid;
  A.onSnapshot(A.doc(db,"resellers",uid),s=>{me=s.data();if(!me?.approved){subs.forEach(x=>x());started=false;return show("wait")}
-  show("app");$("idbox").hidden=!!me.nic;$("hello").textContent="Hello, "+me.name;const k=me.bank||{},f=$("bankForm").elements;f.holder.value=k.name||"";f.bankname.value=k.bank||"";f.branch.value=k.branch||"";f.acc.value=k.acc||"";if(!started)start()},fail)});
+  show("app");profileCard();$("idbox").hidden=!!me.nic;$("hello").textContent="Hello, "+me.name;const k=me.bank||{},f=$("bankForm").elements;f.holder.value=k.name||"";f.bankname.value=k.bank||"";f.branch.value=k.branch||"";f.acc.value=k.acc||"";if(!started)start()},fail)});
 function start(){started=true;
  const mine=n=>A.query(A.collection(db,n),A.where("uid","==",uid));
  subs=[A.onSnapshot(A.collection(db,"products"),s=>{products=A.newest(s).filter(p=>p.active);list()},fail),
  A.onSnapshot(mine("orders"),s=>{orders=A.newest(s);draw()},fail),
  A.onSnapshot(mine("payouts"),s=>{pays=A.newest(s);draw()},fail),
  A.onSnapshot(A.query(A.collection(db,"notes"),A.where("to","in",[uid,"all"])),s=>{$("notes").innerHTML=A.newest(s).map(n=>`<div class="box">${esc(n.text)}</div>`).join("")||'<p class="empty">No notifications.</p>'},fail)];}
-function draw(){$("insights").innerHTML=A.insights(orders,"Delivered sales",A.sales);$("stats").innerHTML=A.cards(A.money(orders,pays));
+function profileCard(){if(!me)return;const k=typeof me.bank==="object"&&me.bank||{},hide=v=>v?"•••• "+esc(String(v).slice(-4)):"Not added",joined=auth.currentUser?.metadata?.creationTime;
+ const card=(title,rows)=>`<div class="card"><h3>${title}</h3><dl>${rows.map(([l,v])=>`<dt>${l}</dt><dd>${v||"Not added"}</dd>`).join("")}</dl></div>`;
+ $("profile").innerHTML=`<div class="card who"><i>${esc((me.name||"?").trim().charAt(0).toUpperCase())}</i><div><h3>${esc(me.name)}</h3>Approved reseller<br>${orders.length} orders, ${orders.filter(o=>o.status==="delivered").length} delivered</div></div>`
+ +card("Contact",[["Phone",esc(me.phone)],["Email",esc(me.email)],["Joined",joined?new Date(joined).toLocaleDateString("en-GB"):""]])
+ +card("Identity",[["Date of birth",esc(me.dob)],["NIC number",hide(me.nic)]])
+ +card("Bank account",[["Holder name",esc(k.name)],["Bank",esc(k.bank)],["Branch",esc(k.branch)],["Account number",hide(k.acc)]])}
+function draw(){profileCard();$("insights").innerHTML=A.insights(orders,"Delivered sales",A.sales);$("stats").innerHTML=A.cards(A.money(orders,pays));
  $("list").innerHTML=orders.filter(o=>A.match(o,$("q").value,$("fs").value)).map(o=>`<article class="card"><h3>${A.item(o)}</h3>${A.steps(o.status)}
  <p>${[o.customer,o.address,o.city].map(esc).join(", ")}<br>${esc(o.phone)} / ${esc(o.phone2)}</p>
  ${A.bill(o)}<p>Your profit <b>${rs(A.profit(o))}</b><br>Ordered ${o.createdAt?.toDate().toLocaleString()??"now"}</p>

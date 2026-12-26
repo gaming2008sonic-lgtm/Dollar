@@ -4,12 +4,12 @@
 <section id="login" class="login">
 <div id="signin"><h1>Log in</h1><form id="loginForm"><input name="email" type="email" autocomplete="email" placeholder="Email" required><input name="pass" type="password" autocomplete="current-password" placeholder="Password" required><button>Log in</button></form>
 <p>New reseller?</p><button type="button" class="swap">Create an account</button></div>
-<div id="signup" hidden><h1>Create account</h1><form id="signupForm"><input name="fullname" autocomplete="name" placeholder="Full name" required><input name="phone" type="tel" pattern="0[0-9]{9}" title="10 digits, starting with 0" placeholder="Phone number" required><label>Date of birth<input name="dob" type="date" min="1920-01-01" max="2026-12-31" required></label><input name="nic" pattern="([0-9]{9}[VvXx]|[0-9]{12})" title="Old NIC: 9 digits and V or X. New NIC: 12 digits." placeholder="NIC number" required><label><input name="agree" type="checkbox" required> I agree to ANANMANAN storing my date of birth and NIC number to verify my account and payments.</label><input name="email" type="email" autocomplete="email" placeholder="Email" required><input name="pass" type="password" autocomplete="new-password" minlength="6" placeholder="Password (6+ characters)" required><input name="pass2" type="password" autocomplete="new-password" placeholder="Type the password again" required><button>Create account</button></form>
+<div id="signup" hidden><h1>Create account</h1><form id="signupForm"><input name="fullname" autocomplete="name" placeholder="Full name" required><input name="phone" type="tel" pattern="0[0-9]{9}" title="10 digits, starting with 0" placeholder="Phone number" required><label>Date of birth<input name="dob" type="date" min="1920-01-01" max="2026-12-31" required></label><input name="nic" pattern="([0-9]{9}[VvXx]|[0-9]{12})" title="Old NIC: 9 digits and V or X. New NIC: 12 digits." placeholder="NIC number" required><label><input name="agree" type="checkbox" required> I agree to ANANMANAN storing my date of birth and NIC number to verify my account and payments.</label><input name="ref" maxlength="6" placeholder="Referral code (optional)"><input name="email" type="email" autocomplete="email" placeholder="Email" required><input name="pass" type="password" autocomplete="new-password" minlength="6" placeholder="Password (6+ characters)" required><input name="pass2" type="password" autocomplete="new-password" placeholder="Type the password again" required><button>Create account</button></form>
 <p>Already have an account?</p><button type="button" class="swap">Back to log in</button></div></section>
 <section id="wait" hidden><h1>Waiting for approval</h1><p>This page opens once we approve your account.</p><button class="out">Log out</button></section>
 <section id="app" hidden>
 <nav><button data-t="home" class="on">Home</button><button data-t="new">New order</button><button data-t="orders">Orders</button><button data-t="me">Profile</button><button class="out">Log out</button></nav>
-<div class="page" id="home"><h1 id="hello"></h1><div class="stats" id="stats"></div><h2>Notifications</h2><div id="notes"></div><h2>Your analysis</h2><div id="insights"></div></div>
+<div class="page" id="home"><h1 id="hello"></h1><div class="card pop" id="greet"></div><div class="card pop" id="game"></div><div class="stats" id="stats"></div><h2>Notifications</h2><div id="notes"></div><h2>Your analysis</h2><div id="insights"></div></div>
 <div class="page" id="new" hidden><h1>New order</h1><h2>1. Add items (up to 5)</h2><form id="itemForm"><input id="find" type="search" placeholder="Find by product code or name"><select name="product" required></select><select name="color"></select><select name="size"></select><input name="qty" type="number" min="1" value="1" required><input name="sell" type="number" min="1" placeholder="Your selling price per item" required><button>Add item</button></form>
 <div class="box" id="calc"></div>
 <h2>2. Customer details</h2><form id="order"><input name="customer" placeholder="Customer name" required><input name="address" placeholder="Address" required><input name="city" placeholder="City" required><input name="phone" type="tel" pattern="0[0-9]{9}" title="10 digits, starting with 0" placeholder="Phone number 1" required><input name="phone2" type="tel" pattern="0[0-9]{9}" title="10 digits, starting with 0" placeholder="Phone number 2" required><input name="email" type="email" placeholder="Customer email for receipt (optional)"><input name="note" maxlength="300" placeholder="Note for us (optional)"><button>Place order</button></form></div>
@@ -28,7 +28,7 @@ $("loginForm").onsubmit=e=>busy(e,f=>A.signInWithEmailAndPassword(auth,f.email.v
 $("signupForm").onsubmit=e=>busy(e,async f=>{
  if(f.pass.value!==f.pass2.value) return alert("The two passwords don't match.");
  const {user}=await A.createUserWithEmailAndPassword(auth,f.email.value,f.pass.value);
- await A.setDoc(A.doc(db,"resellers",user.uid),{name:f.fullname.value,phone:f.phone.value,email:user.email,dob:f.dob.value,nic:f.nic.value.toUpperCase(),bank:"",approved:false});
+ await A.setDoc(A.doc(db,"resellers",user.uid),{name:f.fullname.value,phone:f.phone.value,email:user.email,ref:f.ref.value.trim().toUpperCase(),dob:f.dob.value,nic:f.nic.value.toUpperCase(),bank:"",approved:false});
 });
 document.querySelectorAll(".out").forEach(b=>b.onclick=()=>A.signOut(auth).then(()=>location.reload()));
 A.onAuthStateChanged(auth,u=>{if(!u)return show("login");uid=u.uid;
@@ -36,7 +36,7 @@ A.onAuthStateChanged(auth,u=>{if(!u)return show("login");uid=u.uid;
   show("app");profileCard();$("idbox").hidden=!!me.nic;$("hello").textContent="Hello, "+me.name;const k=me.bank||{},f=$("bankForm").elements;f.holder.value=k.name||"";f.bankname.value=k.bank||"";f.branch.value=k.branch||"";f.acc.value=k.acc||"";if(!started)start()},fail)});
 function start(){started=true;
  const mine=n=>A.query(A.collection(db,n),A.where("uid","==",uid));
- subs=[A.onSnapshot(A.collection(db,"products"),s=>{products=A.newest(s).filter(p=>p.active);list()},fail),
+ subs=[A.onSnapshot(A.doc(db,"points",uid),s=>{pts=s.data()||{};game()},fail),A.onSnapshot(A.collection(db,"products"),s=>{products=A.newest(s).filter(p=>p.active);list()},fail),
  A.onSnapshot(mine("orders"),s=>{orders=A.newest(s);draw()},fail),
  A.onSnapshot(mine("payouts"),s=>{pays=A.newest(s);draw()},fail),
  A.onSnapshot(A.query(A.collection(db,"notes"),A.where("to","in",[uid,"all"])),s=>{$("notes").innerHTML=A.newest(s).map(n=>`<div class="box">${esc(n.text)}</div>`).join("")||'<p class="empty">No notifications.</p>'},fail)];}
@@ -46,12 +46,24 @@ function profileCard(){if(!me)return;const k=typeof me.bank==="object"&&me.bank|
  +card("Contact",[["Phone",esc(me.phone)],["Email",esc(me.email)],["Joined",joined?new Date(joined).toLocaleDateString("en-GB"):""]])
  +card("Identity",[["Date of birth",esc(me.dob)],["NIC number",hide(me.nic)]])
  +card("Bank account",[["Holder name",esc(k.name)],["Bank",esc(k.bank)],["Branch",esc(k.branch)],["Account number",hide(k.acc)]])}
-function draw(){profileCard();$("insights").innerHTML=A.insights(orders,"Delivered sales",A.sales);$("stats").innerHTML=A.cards(A.money(orders,pays));
+function draw(){profileCard();game();$("insights").innerHTML=A.insights(orders,"Delivered sales",A.sales);$("stats").innerHTML=A.cards(A.money(orders,pays));
  $("list").innerHTML=orders.filter(o=>A.match(o,$("q").value,$("fs").value)).map(o=>`<article class="card"><h3>${A.item(o)}</h3>${A.steps(o.status)}
  <p>${[o.customer,o.address,o.city].map(esc).join(", ")}<br>${esc(o.phone)} / ${esc(o.phone2)}</p>
  ${A.bill(o)}<p>Your profit <b>${rs(A.profit(o))}</b><br>Ordered ${o.createdAt?.toDate().toLocaleString()??"now"}</p>
  ${o.waybill?`<p>Courier tracking number: <b>${esc(o.waybill)}</b></p>`:""}${o.note?`<p>Your note: ${esc(o.note)}</p>`:""}${o.reply?`<p class="box">Our note: ${esc(o.reply)}</p>`:""}${o.status==="pending"?`<button data-cancel="${o.id}">Cancel order</button>`:""}</article>`).join("")||'<p class="empty">No orders to show.</p>';
  $("pays").innerHTML=A.table(["Date","Amount","Note"],pays.map(p=>[p.createdAt?.toDate().toLocaleDateString()??"",rs(p.amount),esc(p.note)]));}
+let pts={};
+function game(){if(!me)return;const p=pts.points||0,n=A.level(p),[base,name]=A.LEVELS[n],next=A.LEVELS[n+1],h=new Date().getHours(),day=Math.floor(Date.now()/864e5);
+ const words=["One good post today can bring your next order.","Reply fast. Quick answers win sales.","Share a new item with your customers today.","Small steps every day reach big targets.","Follow up with someone who asked last week.","Happy customers come back, so look after them.","Today is a good day for your first order of the day."];
+ $("greet").innerHTML=`<h3>Good ${h<12?"morning":h<17?"afternoon":"evening"}, ${esc(me.name.split(" ")[0])}! ☀️</h3>${words[day%words.length]}<br>${next?`Only <b>${next[0]-p} points</b> to reach ${next[1]}.`:"You are at the top level. Brilliant work!"}`;
+ const done=orders.filter(o=>o.status==="delivered").length,badges=[["First sale",done>=1],["10 delivered",done>=10],["50 delivered",done>=50],["Team builder",(pts.referrals||0)>=1],["Silver seller",n>=2],["Gold seller",n>=3]];
+ $("game").innerHTML=`<h3>${name} level: ${p} points</h3><div class="meter"><em style="width:${next?(p-base)/(next[0]-base)*100:100}%"></em></div>
+ <p>${A.PER_ORDER} points for each delivered order, plus ${A.PER_REFERRAL} for each delivered order from resellers you bring.</p>
+ <div class="badges">${badges.map(([b,ok])=>`<span class="${ok?"got":""}">${ok?"🏆":"🔒"} ${b}</span>`).join("")}</div>
+ <p>Your referral code: <b>${A.refCode(uid)}</b><br>Resellers you brought: ${pts.referrals||0}, bonus points: ${pts.bonus||0}</p>`;
+ try{const key="level-"+uid,old=localStorage.getItem(key);if(old!==null&&n>+old)party(name);if(pts.points!==undefined)localStorage.setItem(key,n)}catch{}}
+function party(name){for(let k=0;k<60;k++){const c=document.createElement("i");c.className="confetti";c.style.cssText=`left:${Math.random()*100}vw;animation-delay:${Math.random()}s;background:hsl(${200+Math.random()*60} 90% 55%)`;document.body.append(c);setTimeout(()=>c.remove(),4000)}
+ setTimeout(()=>alert("Congratulations! You reached "+name+" level."),500)}
 let cart=[];
 function calc(){const grams=cart.reduce((t,c)=>t+c.grams,0);
  $("calc").innerHTML=cart.length?A.bill({items:cart,delivery:A.delivery(grams)})+`Parcel weight: ${grams/1000} kg<br>Your profit: <b>${rs(A.profit({items:cart}))}</b><br>`+cart.map((c,n)=>`<button type="button" data-remove="${n}">Remove ${esc(c.product)}</button> `).join(""):"No items added yet."}

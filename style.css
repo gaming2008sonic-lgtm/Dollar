@@ -44,3 +44,5 @@ td{display:flex;justify-content:space-between;gap:14px;text-align:right;overflow
 footer{text-align:center;color:#53608f;font-size:13px;padding:30px 0 6px}
 #csv{margin:10px 0}.edit a{align-self:center;text-align:center;color:var(--blue);font-weight:600}
 label{display:grid;gap:4px;font-size:13px}label:has([type=checkbox]){display:flex;gap:10px;align-items:flex-start}[type=checkbox]{width:20px;min-height:20px!important;flex:none}
+.who{display:flex;gap:16px;align-items:center}.who i{width:64px;height:64px;flex:none;border-radius:50%;display:grid;place-items:center;font:600 28px "Chakra Petch",sans-serif;color:#fff;background:linear-gradient(135deg,#6f8bff,var(--blue))}
+dl{display:grid;grid-template-columns:minmax(110px,auto) 1fr;gap:8px 14px;margin:0}dt{color:#53608f}dd{margin:0;font-weight:600;overflow-wrap:anywhere}

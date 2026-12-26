@@ -10,12 +10,10 @@
 <section id="app" hidden>
 <nav><button data-t="home" class="on">Home</button><button data-t="new">New order</button><button data-t="orders">Orders</button><button data-t="me">Account</button><button class="out">Log out</button></nav>
 <div class="page" id="home"><h1 id="hello"></h1><div class="stats" id="stats"></div><h2>Notifications</h2><div id="notes"></div><h2>Your analysis</h2><div id="insights"></div></div>
-<div class="page" id="new" hidden><h1>New order</h1><form id="order">
-<select name="product" required></select><select name="color"></select><select name="size"></select><input name="qty" type="number" min="1" value="1" required>
-<input name="sell" type="number" min="1" placeholder="Your selling price per item" required>
-<input name="customer" placeholder="Customer name" required><input name="address" placeholder="Address" required><input name="city" placeholder="City" required><input name="phone" type="tel" pattern="0[0-9]{9}" title="10 digits, starting with 0" placeholder="Phone number 1" required><input name="phone2" type="tel" pattern="0[0-9]{9}" title="10 digits, starting with 0" placeholder="Phone number 2" required><input name="note" maxlength="300" placeholder="Note for us (optional)">
-<button>Place order</button></form><div class="box" id="calc"></div></div>
-<div class="page" id="orders" hidden><h1>Orders</h1><div id="list"></div></div>
+<div class="page" id="new" hidden><h1>New order</h1><h2>1. Add items (up to 5)</h2><form id="itemForm"><input id="find" type="search" placeholder="Find by product code or name"><select name="product" required></select><select name="color"></select><select name="size"></select><input name="qty" type="number" min="1" value="1" required><input name="sell" type="number" min="1" placeholder="Your selling price per item" required><button>Add item</button></form>
+<div class="box" id="calc"></div>
+<h2>2. Customer details</h2><form id="order"><input name="customer" placeholder="Customer name" required><input name="address" placeholder="Address" required><input name="city" placeholder="City" required><input name="phone" type="tel" pattern="0[0-9]{9}" title="10 digits, starting with 0" placeholder="Phone number 1" required><input name="phone2" type="tel" pattern="0[0-9]{9}" title="10 digits, starting with 0" placeholder="Phone number 2" required><input name="note" maxlength="300" placeholder="Note for us (optional)"><button>Place order</button></form></div>
+<div class="page" id="orders" hidden><h1>Orders</h1><form onsubmit="return false"><input id="q" type="search" placeholder="Search name, phone, city, item"><select id="fs"><option value="">All statuses</option><option>pending</option><option>confirmed</option><option>shipped</option><option>delivered</option><option>returned</option><option>cancelled</option></select></form><div id="list"></div></div>
 <div class="page" id="me" hidden><h1>Payments</h1><div id="pays"></div><h2>Bank details</h2><form id="bankForm"><input name="holder" placeholder="Account holder name" required><input name="bankname" placeholder="Bank" required><input name="branch" placeholder="Branch" required><input name="acc" inputmode="numeric" pattern="[0-9]{4,20}" title="Digits only" placeholder="Account number" required><button>Save details</button></form></div>
 </section><footer>© 2026 ANANMANAN<br>ananmanan.store</footer>
 </main>
@@ -39,26 +37,36 @@ A.onAuthStateChanged(auth,u=>{if(!u)return show("login");uid=u.uid;
   show("app");$("hello").textContent="Hello, "+me.name;const k=me.bank||{},f=$("bankForm").elements;f.holder.value=k.name||"";f.bankname.value=k.bank||"";f.branch.value=k.branch||"";f.acc.value=k.acc||"";if(!started)start()},fail)});
 function start(){started=true;
  const mine=n=>A.query(A.collection(db,n),A.where("uid","==",uid));
- subs=[A.onSnapshot(A.collection(db,"products"),s=>{products=A.newest(s).filter(p=>p.active);$("order").product.innerHTML=products.map(p=>`<option value="${p.id}">${esc(p.name)} (${rs(p.price)}, ${p.weight/1000} kg)</option>`).join("");opts()},fail),
+ subs=[A.onSnapshot(A.collection(db,"products"),s=>{products=A.newest(s).filter(p=>p.active);list()},fail),
  A.onSnapshot(mine("orders"),s=>{orders=A.newest(s);draw()},fail),
  A.onSnapshot(mine("payouts"),s=>{pays=A.newest(s);draw()},fail),
  A.onSnapshot(A.query(A.collection(db,"notes"),A.where("to","in",[uid,"all"])),s=>{$("notes").innerHTML=A.newest(s).map(n=>`<div class="box">${esc(n.text)}</div>`).join("")||'<p class="empty">No notifications.</p>'},fail)];}
-function draw(){$("insights").innerHTML=A.insights(orders,"Delivered sales",o=>o.sell);$("stats").innerHTML=A.cards(A.money(orders,pays));
- $("list").innerHTML=orders.map(o=>`<article class="card"><h3>${A.item(o)}</h3>${A.steps(o.status)}
+function draw(){$("insights").innerHTML=A.insights(orders,"Delivered sales",A.sales);$("stats").innerHTML=A.cards(A.money(orders,pays));
+ $("list").innerHTML=orders.filter(o=>A.match(o,$("q").value,$("fs").value)).map(o=>`<article class="card"><h3>${A.item(o)}</h3>${A.steps(o.status)}
  <p>${[o.customer,o.address,o.city].map(esc).join(", ")}<br>${esc(o.phone)} / ${esc(o.phone2)}</p>
  ${A.bill(o)}<p>Your profit <b>${rs(A.profit(o))}</b><br>Ordered ${o.createdAt?.toDate().toLocaleString()??"now"}</p>
- ${o.waybill?`<p>Courier tracking number: <b>${esc(o.waybill)}</b></p>`:""}${o.note?`<p>Your note: ${esc(o.note)}</p>`:""}${o.reply?`<p class="box">Our note: ${esc(o.reply)}</p>`:""}</article>`).join("")||'<p class="empty">No orders yet. Place your first one.</p>';
+ ${o.waybill?`<p>Courier tracking number: <b>${esc(o.waybill)}</b></p>`:""}${o.note?`<p>Your note: ${esc(o.note)}</p>`:""}${o.reply?`<p class="box">Our note: ${esc(o.reply)}</p>`:""}${o.status==="pending"?`<button data-cancel="${o.id}">Cancel order</button>`:""}</article>`).join("")||'<p class="empty">No orders to show.</p>';
  $("pays").innerHTML=A.table(["Date","Amount","Note"],pays.map(p=>[p.createdAt?.toDate().toLocaleDateString()??"",rs(p.amount),esc(p.note)]));}
-function current(){const f=$("order"),p=products.find(x=>x.id===f.product.value),qty=+f.qty.value,sell=+f.sell.value;
- return p&&{p,qty,sell,grams:p.weight*qty,delivery:A.delivery(p.weight*qty)}}
-function calc(){const c=current();$("calc").innerHTML=!c?"No products available yet.":(c.sell?A.bill(c):`<p>Delivery charge (added): ${rs(c.delivery)}<br>Enter your selling price to see the total.</p>`)+`Our price: ${rs(c.p.price*c.qty)}<br>Parcel weight: ${c.grams/1000} kg`+(c.sell?`<br>Your profit: <b>${rs((c.sell-c.p.price)*c.qty)}</b>`:"")}
-function opts(){const f=$("order").elements,p=products.find(x=>x.id===f.product.value);
+let cart=[];
+function calc(){const grams=cart.reduce((t,c)=>t+c.grams,0);
+ $("calc").innerHTML=cart.length?A.bill({items:cart,delivery:A.delivery(grams)})+`Parcel weight: ${grams/1000} kg<br>Your profit: <b>${rs(A.profit({items:cart}))}</b><br>`+cart.map((c,n)=>`<button type="button" data-remove="${n}">Remove ${esc(c.product)}</button> `).join(""):"No items added yet."}
+function list(){const q=$("find").value.trim().toLowerCase();
+ $("itemForm").elements.product.innerHTML=products.filter(p=>((p.code||"")+" "+p.name).toLowerCase().includes(q)).map(p=>`<option value="${p.id}">${p.code?esc(p.code)+" - ":""}${esc(p.name)} (${rs(p.price)}, ${p.weight/1000} kg)</option>`).join("")||'<option value="">No product found</option>';opts()}
+$("find").oninput=list;$("find").onkeydown=e=>{if(e.key==="Enter")e.preventDefault()};
+function opts(){const f=$("itemForm").elements,p=products.find(x=>x.id===f.product.value);
  for(const k of ["color","size"]){const a=p?.[k+"s"]||[];f[k].innerHTML=`<option value="">Choose ${k}</option>`+a.map(x=>`<option>${esc(x)}</option>`).join("");f[k].required=a.length>0;f[k].hidden=!a.length}calc()}
-$("order").oninput=e=>e.target.name==="product"?opts():calc();
-$("order").onsubmit=async e=>{e.preventDefault();const f=e.target,c=current();
- if(!c||!Number.isInteger(c.qty)||c.sell<c.p.price)return alert("Your selling price cannot be below our price.");
- const b=e.submitter;b.disabled=true;try{
- await A.addDoc(A.collection(db,"orders"),{uid,productId:c.p.id,product:c.p.name,qty:c.qty,cost:c.p.price,sell:c.sell,grams:c.grams,delivery:c.delivery,color:f.elements.color.value,size:f.elements.size.value,customer:f.customer.value,address:f.address.value,city:f.city.value,phone:f.phone.value,phone2:f.phone2.value,note:f.note.value,status:"pending",createdAt:A.serverTimestamp()});
- f.reset();opts();alert("Order placed.")}catch(err){fail(err)}b.disabled=false};
+$("itemForm").onchange=e=>{if(e.target.name==="product")opts()};
+$("itemForm").onsubmit=e=>{e.preventDefault();const f=e.target.elements,p=products.find(x=>x.id===f.product.value),qty=+f.qty.value,sell=+f.sell.value;
+ if(!p)return alert("No product selected.");if(cart.length>=5)return alert("Up to 5 items per order.");
+ if(!Number.isInteger(qty)||sell<p.price)return alert("Your selling price cannot be below our price, "+rs(p.price)+".");
+ cart.push({productId:p.id,code:p.code||"",product:p.name,color:f.color.value,size:f.size.value,qty,cost:p.price,sell,grams:p.weight*qty});e.target.reset();list()};
+$("order").onsubmit=async e=>{e.preventDefault();const f=e.target;if(!cart.length)return alert("Add at least one item first.");
+ const grams=cart.reduce((t,c)=>t+c.grams,0),b=e.submitter;b.disabled=true;try{
+ await A.addDoc(A.collection(db,"orders"),{uid,items:cart.map(({grams,...c})=>c),grams,delivery:A.delivery(grams),customer:f.customer.value,address:f.address.value,city:f.city.value,phone:f.phone.value,phone2:f.phone2.value,note:f.note.value,status:"pending",createdAt:A.serverTimestamp()});
+ cart=[];f.reset();calc();alert("Order placed.")}catch(err){fail(err)}b.disabled=false};
+$("q").oninput=$("fs").onchange=()=>draw();
+document.addEventListener("click",e=>{const {remove,cancel}=e.target.dataset;
+ if(remove){cart.splice(+remove,1);calc()}
+ if(cancel&&confirm("Cancel this order?"))A.updateDoc(A.doc(db,"orders",cancel),{status:"cancelled"}).catch(fail)});
 $("bankForm").onsubmit=e=>{e.preventDefault();A.updateDoc(A.doc(db,"resellers",uid),{bank:{name:e.target.holder.value,bank:e.target.bankname.value,branch:e.target.branch.value,acc:e.target.acc.value}}).then(()=>alert("Details saved."),fail)};
 </script></html>

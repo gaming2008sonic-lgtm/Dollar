@@ -46,3 +46,8 @@ footer{text-align:center;color:#53608f;font-size:13px;padding:30px 0 6px}
 label{display:grid;gap:4px;font-size:13px}label:has([type=checkbox]){display:flex;gap:10px;align-items:flex-start}[type=checkbox]{width:20px;min-height:20px!important;flex:none}
 .who{display:flex;gap:16px;align-items:center}.who i{width:64px;height:64px;flex:none;border-radius:50%;display:grid;place-items:center;font:600 28px "Chakra Petch",sans-serif;color:#fff;background:linear-gradient(135deg,#6f8bff,var(--blue))}
 dl{display:grid;grid-template-columns:minmax(110px,auto) 1fr;gap:8px 14px;margin:0}dt{color:#53608f}dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+#greet,#game{animation:rise .6s ease both}#game{animation-delay:.15s}@keyframes rise{from{opacity:0;transform:translateY(18px)}}
+.meter{height:14px;border-radius:9px;background:#dfe5ff;overflow:hidden}.meter em{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#6fd3ff,var(--blue));animation:grow 1.2s ease both}@keyframes grow{from{width:0}}
+.badges{display:flex;flex-wrap:wrap;gap:8px}.badges span{padding:7px 14px;border-radius:99px;background:#e9edff;color:#66719c}.badges .got{background:var(--blue);color:#fff}
+.confetti{position:fixed;top:-12px;width:9px;height:14px;z-index:9;pointer-events:none;animation:fall 2.8s linear forwards}@keyframes fall{to{transform:translateY(105vh) rotate(720deg)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}.confetti{display:none}}

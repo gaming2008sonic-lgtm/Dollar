@@ -69,3 +69,7 @@ export function insights(orders, label, value) {
     <div class="card"><h3>Orders by status</h3>${bars(ST.map(s => [s, orders.filter(o => o.status === s).length]))}</div>
     <div class="card"><h3>Best selling items</h3>${best.length ? bars(best) : "No sales yet."}</div>`;
 }
+export const PER_ORDER = 10, PER_REFERRAL = 3;
+export const LEVELS = [[0, "Starter"], [50, "Bronze"], [200, "Silver"], [500, "Gold"], [1000, "Diamond"]];
+export const level = p => LEVELS.filter(l => p >= l[0]).length - 1;
+export const refCode = id => id.slice(0, 6).toUpperCase();

@@ -69,7 +69,7 @@ export function insights(orders, label, value) {
     <div class="card"><h3>Orders by status</h3>${bars(ST.map(s => [s, orders.filter(o => o.status === s).length]))}</div>
     <div class="card"><h3>Best selling items</h3>${best.length ? bars(best) : "No sales yet."}</div>`;
 }
-export const PER_ORDER = 10, PER_REFERRAL = 3;
+export const PER_ORDER = 10, PER_REFERRAL = 1.5;
 export const LEVELS = [[0,"Bronze"],[100,"Silver"],[250,"Gold"],[500,"Platinum"],[900,"Diamond"],[1500,"Crimson"],[2300,"Iridescent"],[3500,"Grandmaster"]];
 export const level = p => LEVELS.filter(l => p >= l[0]).length - 1;
 export const refCode = id => id.slice(0, 6).toUpperCase();
@@ -85,3 +85,42 @@ export const within = (o, s) => { const d = (o.deliveredAt || o.createdAt)?.toDa
 export function madeName(id) { const n = [...id].reduce((t, c) => t * 31 + c.charCodeAt(0) >>> 0, 7);
   return ["Swift", "Neon", "Royal", "Cosmic", "Turbo", "Mystic", "Blazing", "Silent"][n % 8] + " " + ["Falcon", "Tiger", "Comet", "Dragon", "Panther", "Phoenix", "Shark", "Wolf"][(n >>> 3) % 8] + " " + (n % 90 + 10); }
 export const rankList = (rows, me) => rows.length ? rows.map((r, i) => `<div class="rank ${r.id === me ? "me" : ""}"><b>${medal(i)}</b><span>${emblem(r.level)} ${esc(r.name)}<small>${rankName(r.total || 0)}</small></span><b>${r.points}</b></div>`).join("") : `<p class="empty">No ranks yet.</p>`;
+// Edit your terms here. After a change, raise TERMS_VERSION by 1 so resellers must accept again.
+export const TERMS_VERSION = 1;
+export const TERMS = [
+  ["Who can join", "You must be 18 or older and give true details. ANANMANAN approves each account and may block it for breaking these terms."],
+  ["Your account", "One account per person. Keep your password private."],
+  ["Prices", "You buy at our reseller price and set your own selling price, not below ours."],
+  ["Delivery", "Rs. 450 up to 1 kg, plus Rs. 100 for each extra kg or part of one, charged to the customer."],
+  ["Orders", "You are responsible for correct customer details. You can cancel only while an order is pending."],
+  ["Payments", "Your profit is earned once an order is delivered, and is paid every two weeks to your bank account."],
+  ["Returns", "Returned orders earn no profit or points, and the return delivery fee is deducted from your balance."],
+  ["Honest selling", "Do not make false claims about products or pose as ANANMANAN itself. Fake orders lead to blocking."],
+  ["Points and gifts", "Points have no cash value. We may correct points earned unfairly, and season gifts are decided by ANANMANAN."],
+  ["Your data", "We store your contact, identity and bank details to run your account and pay you, and share customer delivery details with our courier. You can ask us to correct or delete your details."],
+  ["Changes", "We will notify you of changes, and you must accept them to continue."]
+];
+export const termsHtml = () => `<ol>${TERMS.map(([h, t]) => `<li><b>${h}.</b> ${t}</li>`).join("")}</ol>`;
+// Drawn on a canvas so Sinhala and Tamil names print correctly
+export function receiptPdf(o) {
+  if (!window.jspdf) return alert("The PDF tool didn't load. Check your internet and refresh.");
+  const c = document.createElement("canvas"); c.width = 1240; c.height = 1754;
+  const x = c.getContext("2d"); let y = 250;
+  x.fillStyle = "#fff"; x.fillRect(0, 0, 1240, 1754);
+  x.fillStyle = "#1438ff"; x.fillRect(0, 0, 1240, 160);
+  x.fillStyle = "#fff"; x.font = "bold 56px sans-serif"; x.fillText("ANANMANAN", 80, 100);
+  x.font = "32px sans-serif"; x.fillText("ananmanan.store", 860, 96);
+  const write = (text, bold) => { x.fillStyle = "#0a1440"; x.font = (bold ? "bold " : "") + "32px sans-serif"; let row = "";
+    for (const ch of String(text)) { if (x.measureText(row + ch).width > 1080) { x.fillText(row, 80, y); y += 46; row = ""; } row += ch; }
+    x.fillText(row, 80, y); y += 52; };
+  const no = "AN-" + o.id.slice(0, 8).toUpperCase();
+  write("ORDER RECEIPT " + no, true);
+  write("Date: " + (o.createdAt?.toDate() ?? new Date()).toLocaleDateString("en-GB")); write("Status: " + o.status); y += 30;
+  write("Deliver to", true); [o.customer, o.address, o.city, [o.phone, o.phone2].filter(Boolean).join(" / ")].forEach(t => write(t)); y += 30;
+  write("Items", true);
+  lines(o).forEach(i => write([i.code, i.product, i.color, i.size].filter(Boolean).join(" / ") + " × " + i.qty + " at " + rs(i.sell) + " = " + rs(i.sell * i.qty)));
+  y += 30; write("Items total: " + rs(sales(o))); write("Delivery charge: " + rs(o.delivery)); write("TOTAL: " + rs(sales(o) + o.delivery), true);
+  y += 60; write("Thank you for your order.");
+  const doc = new window.jspdf.jsPDF({ unit: "mm", format: "a4" });
+  doc.addImage(c.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, 210, 297); doc.save("receipt-" + no + ".pdf");
+}

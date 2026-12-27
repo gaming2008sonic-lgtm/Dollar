@@ -125,7 +125,7 @@ export function receiptPdf(o) {
   doc.addImage(c.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, 210, 297); doc.save("receipt-" + no + ".pdf");
 }
 // Cloudinary: create an UNSIGNED upload preset and put its name here. Never put your API secret in this file.
-export const CLOUD_NAME = "dk3obl5pk", UPLOAD_PRESET = "YOUR_UPLOAD_PRESET";
+export const CLOUD_NAME = "dk3obl5pk", UPLOAD_PRESET = "reseller_slips";
 export async function uploadSlip(file) {
   if (UPLOAD_PRESET.startsWith("YOUR")) throw new Error("Slip upload isn't set up yet.");
   if (!file || !file.type.startsWith("image/") || file.size > 5e6) throw new Error("Choose a photo of the slip, under 5 MB.");

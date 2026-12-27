@@ -52,7 +52,7 @@ export const ST = ["pending","confirmed","shipped","delivered","returned","cance
 export const item = o => lines(o).map(label).join("<br>");
 export const steps = s => ST.indexOf(s) > 3 ? `<p class="bad">Order ${esc(s)}</p>`
   : `<ol class="steps">${["Placed","Confirmed","Shipped","Delivered"].map((l, i) => `<li class="${i <= ST.indexOf(s) ? "done" : ""}">${l}</li>`).join("")}</ol>`;
-export const bill = o => `<p>${lines(o).map(i => `${label(i)} at ${rs(i.sell)}: ${rs(i.sell * i.qty)}`).join("<br>")}<br>Items total: ${rs(sales(o))}<br>Delivery charge (added): + ${rs(o.delivery)}<br><b>${o.pay === "online" ? "Total, paid online (courier collects nothing)" : "Total to collect"}: ${rs(sales(o) + o.delivery)}</b></p>`;
+export const bill = o => `<p>${lines(o).map(i => `${label(i)} at ${rs(i.sell)}: ${rs(i.sell * i.qty)}`).join("<br>")}<br>Items total: ${rs(sales(o))}<br>Delivery charge (added): + ${rs(o.delivery)}<br><b>${prepaid(o) ? "Total, paid online (courier collects nothing)" : "Total to collect"}: ${rs(sales(o) + o.delivery)}</b></p>`;
 export const bankText = b => !b ? "Not added" : typeof b === "string" ? esc(b) : [b.name, b.bank, b.branch, b.acc].map(esc).join("<br>");
 const bars = rows => { const max = Math.max(1, ...rows.map(r => r[1]));
   return rows.map(([l, v]) => `<div class="bar"><span>${l}</span><i><em style="width:${v / max * 100}%"></em></i><b>${v}</b></div>`).join(""); };
@@ -134,6 +134,10 @@ export async function uploadSlip(file) {
   if (!res.ok) throw new Error("The slip didn't upload. Try again.");
   return (await res.json()).secure_url;
 }
-export const collect = o => o.pay === "online" ? 0 : sales(o) + o.delivery;
-export const payText = o => o.pay === "online" ? "Online payment: " + ({ pending: "waiting for approval", approved: "approved", rejected: "rejected" }[o.payStatus]) : "Cash on delivery";
+export const collect = o => prepaid(o) ? 0 : sales(o) + o.delivery;
+export const payText = o => prepaid(o) ? (o.pay === "whatsapp" ? "Slip by WhatsApp: " : "Online payment: ") + ({ pending: "waiting for approval", approved: "approved", rejected: "rejected" }[o.payStatus]) : "Cash on delivery";
 export const chatHtml = (list, mine) => [...list].reverse().map(m => `<div class="msg ${m.from === mine ? "mine" : ""}">${esc(m.text)}<small>${m.createdAt?.toDate().toLocaleString() ?? "sending"}</small></div>`).join("") || `<p class="empty">No messages yet.</p>`;
+// Your WhatsApp number with country code and no + or 0, for example 94771234567
+export const ADMIN_WHATSAPP = "YOUR_WHATSAPP_NUMBER";
+export const waSlip = o => ADMIN_WHATSAPP.startsWith("YOUR") ? "" : `https://wa.me/${ADMIN_WHATSAPP}?text=` + encodeURIComponent(`Payment slip for order AN-${o.id.slice(0, 8).toUpperCase()}\nCustomer: ${o.customer}\nAmount: ${rs(sales(o) + o.delivery)}\nI'm attaching the slip.`);
+export const prepaid = o => o.pay === "online" || o.pay === "whatsapp";

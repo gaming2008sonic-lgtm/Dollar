@@ -37,7 +37,7 @@ export const cards = m => [["We owe", m.due], ["Paid out", m.paid], ["Earned", m
 export const table = (heads, rows) => rows.length
   ? `<div class="scroll"><table><tr>${heads.map(h => `<th>${h}</th>`).join("")}</tr>${rows.map(r => `<tr>${r.map((c, i) => `<td data-l="${heads[i]}">${c}</td>`).join("")}</tr>`).join("")}</table></div>`
   : `<p class="empty">Nothing here yet.</p>`;
-const ICON = { rank: "M8 4h8v5a4 4 0 01-8 0zM8 6H4c0 3 1 4 4 4M16 6h4c0 3-1 4-4 4M12 13v5M8 20h8", dash: "M4 20V10M10 20V4M16 20v-7M22 20H2", home: "M3 11 12 3l9 8M5 10v10h14V10", new: "M12 5v14M5 12h14", orders: "M4 7l8-4 8 4v10l-8 4-8-4zM4 7l8 4 8-4M12 11v10",
+const ICON = { chat: "M4 5h16v11H9l-5 4z", rank: "M8 4h8v5a4 4 0 01-8 0zM8 6H4c0 3 1 4 4 4M16 6h4c0 3-1 4-4 4M12 13v5M8 20h8", dash: "M4 20V10M10 20V4M16 20v-7M22 20H2", home: "M3 11 12 3l9 8M5 10v10h14V10", new: "M12 5v14M5 12h14", orders: "M4 7l8-4 8 4v10l-8 4-8-4zM4 7l8 4 8-4M12 11v10",
   me: "M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-8 15-8 16 0", payroll: "M3 6h18v12H3zM12 14a2 2 0 100-4 2 2 0 000 4z", products: "M3 3h8l10 10-8 8L3 11zM8 8h.01",
   notes: "M6 16v-5a6 6 0 0112 0v5l2 2H4zM10 21h4", out: "M10 4H4v16h6M9 12h12M17 8l4 4-4 4" };
 export function tabs() {
@@ -52,7 +52,7 @@ export const ST = ["pending","confirmed","shipped","delivered","returned","cance
 export const item = o => lines(o).map(label).join("<br>");
 export const steps = s => ST.indexOf(s) > 3 ? `<p class="bad">Order ${esc(s)}</p>`
   : `<ol class="steps">${["Placed","Confirmed","Shipped","Delivered"].map((l, i) => `<li class="${i <= ST.indexOf(s) ? "done" : ""}">${l}</li>`).join("")}</ol>`;
-export const bill = o => `<p>${lines(o).map(i => `${label(i)} at ${rs(i.sell)}: ${rs(i.sell * i.qty)}`).join("<br>")}<br>Items total: ${rs(sales(o))}<br>Delivery charge (added): + ${rs(o.delivery)}<br><b>Total to collect: ${rs(sales(o) + o.delivery)}</b></p>`;
+export const bill = o => `<p>${lines(o).map(i => `${label(i)} at ${rs(i.sell)}: ${rs(i.sell * i.qty)}`).join("<br>")}<br>Items total: ${rs(sales(o))}<br>Delivery charge (added): + ${rs(o.delivery)}<br><b>${o.pay === "online" ? "Total, paid online (courier collects nothing)" : "Total to collect"}: ${rs(sales(o) + o.delivery)}</b></p>`;
 export const bankText = b => !b ? "Not added" : typeof b === "string" ? esc(b) : [b.name, b.bank, b.branch, b.acc].map(esc).join("<br>");
 const bars = rows => { const max = Math.max(1, ...rows.map(r => r[1]));
   return rows.map(([l, v]) => `<div class="bar"><span>${l}</span><i><em style="width:${v / max * 100}%"></em></i><b>${v}</b></div>`).join(""); };
@@ -119,8 +119,21 @@ export function receiptPdf(o) {
   write("Deliver to", true); [o.customer, o.address, o.city, [o.phone, o.phone2].filter(Boolean).join(" / ")].forEach(t => write(t)); y += 30;
   write("Items", true);
   lines(o).forEach(i => write([i.code, i.product, i.color, i.size].filter(Boolean).join(" / ") + " × " + i.qty + " at " + rs(i.sell) + " = " + rs(i.sell * i.qty)));
-  y += 30; write("Items total: " + rs(sales(o))); write("Delivery charge: " + rs(o.delivery)); write("TOTAL: " + rs(sales(o) + o.delivery), true);
+  y += 30; write("Items total: " + rs(sales(o))); write("Delivery charge: " + rs(o.delivery)); write("TOTAL: " + rs(sales(o) + o.delivery), true); write("Payment: " + payText(o));
   y += 60; write("Thank you for your order.");
   const doc = new window.jspdf.jsPDF({ unit: "mm", format: "a4" });
   doc.addImage(c.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, 210, 297); doc.save("receipt-" + no + ".pdf");
 }
+// Cloudinary: create an UNSIGNED upload preset and put its name here. Never put your API secret in this file.
+export const CLOUD_NAME = "dk3obl5pk", UPLOAD_PRESET = "YOUR_UPLOAD_PRESET";
+export async function uploadSlip(file) {
+  if (UPLOAD_PRESET.startsWith("YOUR")) throw new Error("Slip upload isn't set up yet.");
+  if (!file || !file.type.startsWith("image/") || file.size > 5e6) throw new Error("Choose a photo of the slip, under 5 MB.");
+  const body = new FormData(); body.append("file", file); body.append("upload_preset", UPLOAD_PRESET);
+  const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`, { method: "POST", body });
+  if (!res.ok) throw new Error("The slip didn't upload. Try again.");
+  return (await res.json()).secure_url;
+}
+export const collect = o => o.pay === "online" ? 0 : sales(o) + o.delivery;
+export const payText = o => o.pay === "online" ? "Online payment: " + ({ pending: "waiting for approval", approved: "approved", rejected: "rejected" }[o.payStatus]) : "Cash on delivery";
+export const chatHtml = (list, mine) => [...list].reverse().map(m => `<div class="msg ${m.from === mine ? "mine" : ""}">${esc(m.text)}<small>${m.createdAt?.toDate().toLocaleString() ?? "sending"}</small></div>`).join("") || `<p class="empty">No messages yet.</p>`;

@@ -59,3 +59,29 @@ dl{display:grid;grid-template-columns:minmax(110px,auto) 1fr;gap:8px 14px;margin
 .msg small{display:block;opacity:.65;font-size:11px}.msg.mine{align-self:flex-end;background:var(--blue);color:#fff}.slip{max-width:220px;border-radius:18px}
 .wa{display:inline-block;padding:11px 20px;border-radius:99px;background:#0f7a5a;color:#fff;font-weight:600;text-decoration:none}
 .pic{width:100%;border-radius:18px;aspect-ratio:1;object-fit:cover}#shop{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+
+/* Catalogue cards */
+#shop{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;margin-bottom:20px}
+#shop .card{margin:0;padding:10px 10px 14px;text-align:center;transition:transform .25s,box-shadow .25s}
+#shop .card:hover{transform:translateY(-4px);box-shadow:0 20px 44px rgba(20,56,255,.2)}
+#shop .pic,#shop .card:not(:has(img))::before{display:block;width:100%;aspect-ratio:3/4;border-radius:20px;margin-bottom:10px;background:#fff}
+#shop .pic{object-fit:cover;object-position:top}
+#shop .card:not(:has(img))::before{content:"Photo coming soon";display:grid;place-items:center;color:#8591bd;background:linear-gradient(160deg,#fff,#dfe6ff)}
+#shop button{padding:9px 20px;margin:8px 2px 0}
+
+/* Admin product cards */
+#plist .scroll{background:none;border:0;box-shadow:none;padding:0;overflow:visible;backdrop-filter:none;-webkit-backdrop-filter:none}
+#plist table{display:block}
+#plist tbody{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+#plist tr:first-child{display:none}
+#plist tr{display:flex;flex-direction:column;margin:0;padding:12px;border-radius:26px;background:rgba(255,255,255,.7);border:1px solid #fff;box-shadow:0 12px 36px rgba(20,56,255,.11)}
+#plist td{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 2px;border:0;text-align:right;overflow-wrap:anywhere}
+#plist td::before{content:attr(data-l);color:#53608f;font-size:12px;text-align:left}
+#plist td:first-child{flex-direction:column;order:-2}
+#plist td:first-child::before,#plist td[data-l="Product"]::before{content:none}
+#plist td[data-l="Product"]{order:-1;justify-content:center;font:600 17px "Chakra Petch",sans-serif;text-align:center}
+#plist td:first-child img{width:100%;max-width:100%!important;aspect-ratio:3/4;object-fit:cover;object-position:top;border-radius:20px;background:#fff}
+#plist td input:not([type=file]){width:65%;padding:8px 14px;min-height:40px}
+[data-photo]{width:100%;font-size:12px!important;padding:6px;color:#53608f;border-style:dashed}
+[data-photo]::file-selector-button{font:inherit;border:0;border-radius:99px;padding:8px 14px;margin-right:8px;color:#fff;background:var(--blue);cursor:pointer}
+#plist td:first-child:not(:has(img))::before{content:"No photo yet";display:grid;place-items:center;width:100%;aspect-ratio:3/4;border-radius:20px;background:linear-gradient(160deg,#fff,#dfe6ff);color:#8591bd;font-size:14px;text-align:center}

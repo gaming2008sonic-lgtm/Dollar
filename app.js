@@ -30,7 +30,8 @@ export function money(orders, payouts) {
   const earned = sum(orders.filter(o => o.status === "delivered"), profit);
   const pending = sum(orders.filter(o => ["pending", "confirmed", "shipped"].includes(o.status)), profit);
   const paid = sum(payouts, p => p.amount);
-  return { earned, pending, paid, due: earned - paid };
+  const fees = sum(orders.filter(o => o.status === "returned"), o => Number(o.returnFee || 0));
+  return { earned, pending, paid, due: earned - paid - fees };
 }
 export const cards = m => [["We owe", m.due], ["Paid out", m.paid], ["Earned", m.earned], ["On the way", m.pending]]
   .map(([l, v]) => `<div class="stat"><span>${l}</span><b>${rs(v)}</b></div>`).join("");
@@ -141,3 +142,8 @@ export const chatHtml = (list, mine) => [...list].reverse().map(m => `<div class
 export const ADMIN_WHATSAPP = "YOUR_WHATSAPP_NUMBER";
 export const waSlip = o => ADMIN_WHATSAPP.startsWith("YOUR") ? "" : `https://wa.me/${ADMIN_WHATSAPP}?text=` + encodeURIComponent(`Payment slip for order AN-${o.id.slice(0, 8).toUpperCase()}\nCustomer: ${o.customer}\nAmount: ${rs(sales(o) + o.delivery)}\nI'm attaching the slip.`);
 export const prepaid = o => o.pay === "online" || o.pay === "whatsapp";
+export const vkey = (c, s) => [c, s].filter(Boolean).join("/") || "all";
+export const left = (p, c, s) => p.stock && Object.keys(p.stock).length ? p.stock[vkey(c, s)] ?? 0 : null;
+export const stockText = p => Object.entries(p.stock || {}).map(([k, v]) => k === "all" ? v : k + "=" + v).join(", ");
+export const weekStart = () => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d; };
+export const weekDone = list => list.filter(o => o.status === "delivered" && (o.deliveredAt || o.createdAt)?.toDate() >= weekStart()).length;

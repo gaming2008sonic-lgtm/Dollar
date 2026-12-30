@@ -10,8 +10,8 @@
 <section id="terms" hidden><h1>Terms and conditions</h1><div class="card terms"></div><form id="acceptForm"><label><input type="checkbox" required> I have read and accept these terms.</label><button>Accept and continue</button></form><button class="out">Log out</button></section>
 <section id="app" hidden>
 <nav><button data-t="home" class="on">Home</button><button data-t="new">New order</button><button data-t="orders">Orders</button><button data-t="rank">Rank</button><button data-t="me">Profile</button><button data-t="chat">Chat</button></nav>
-<div class="page" id="home"><h1 id="hello"></h1><div class="card pop" id="greet"></div><div class="card pop" id="game"></div><div class="stats" id="stats"></div><h2>Notifications</h2><div id="notes"></div><h2>Your analysis</h2><div id="insights"></div></div>
-<div class="page" id="new" hidden><h1>New order</h1><h2>1. Add items (up to 5)</h2><form id="itemForm"><input id="find" type="search" placeholder="Find by product code or name"><select name="product" required></select><select name="color"></select><select name="size"></select><input name="qty" type="number" min="1" value="1" required><input name="sell" type="number" min="1" placeholder="Your selling price per item" required><button>Add item</button></form>
+<div class="page" id="home"><h1 id="hello"></h1><div class="card pop" id="greet"></div><div class="card pop" id="game"></div><div class="stats" id="stats"></div><div class="card" id="challenge" hidden></div><div class="card" id="payout"></div><h2>Notifications</h2><div id="notes"></div><h2>Your analysis</h2><div id="insights"></div></div>
+<div class="page" id="new" hidden><h1>New order</h1><div class="wall" id="shop"></div><h2>1. Add items (up to 5)</h2><form id="itemForm"><input id="find" type="search" placeholder="Find by product code or name"><select name="product" required></select><select name="color"></select><select name="size"></select><input name="qty" type="number" min="1" value="1" required><input name="sell" type="number" min="1" placeholder="Your selling price per item" required><button>Add item</button></form>
 <div class="box" id="calc"></div>
 <h2>2. Customer details</h2><form id="order"><input name="customer" placeholder="Customer name" required><input name="address" placeholder="Address" required><input name="city" placeholder="City" required><input name="phone" type="tel" pattern="0[0-9]{9}" title="10 digits, starting with 0" placeholder="Phone number 1" required><input name="phone2" type="tel" pattern="0[0-9]{9}" title="10 digits, starting with 0" placeholder="Phone number 2 (optional)"><input name="email" type="email" placeholder="Customer email for receipt (optional)"><input name="note" maxlength="300" placeholder="Note for us (optional)"><select name="pay"><option value="cod">Cash on delivery</option><option value="online">Online payment (upload slip)</option><option value="whatsapp">Online payment (send slip on WhatsApp)</option></select><input name="slip" type="file" accept="image/*" hidden><button>Place order</button></form></div>
 <div class="page" id="orders" hidden><h1>Orders</h1><form onsubmit="return false"><input id="q" type="search" placeholder="Search name, phone, city, item"><select id="fs"><option value="">All statuses</option><option>pending</option><option>confirmed</option><option>shipped</option><option>delivered</option><option>returned</option><option>cancelled</option></select></form><div id="list"></div></div>
@@ -44,7 +44,7 @@ A.onAuthStateChanged(auth,u=>{if(!u)return show("login");uid=u.uid;
   show("app");profileCard();ranks();$("idbox").hidden=!!me.nic;$("hello").textContent="Hello, "+me.name;const k=me.bank||{},f=$("bankForm").elements;f.holder.value=k.name||"";f.bankname.value=k.bank||"";f.branch.value=k.branch||"";f.acc.value=k.acc||"";if(!started)start()},fail)});
 function start(){started=true;
  const mine=n=>A.query(A.collection(db,n),A.where("uid","==",uid));
- subs=[A.onSnapshot(mine("chats"),s=>{$("msgs").innerHTML=A.chatHtml(A.newest(s),"reseller")},fail),A.onSnapshot(A.collection(db,"board"),s=>{board=A.newest(s);ranks()},fail),A.onSnapshot(A.doc(db,"points",uid),s=>{pts=s.data()||{};game();ranks()},fail),A.onSnapshot(A.collection(db,"products"),s=>{products=A.newest(s).filter(p=>p.active);list()},fail),
+ subs=[A.onSnapshot(mine("requests"),s=>{requests=A.newest(s);extras()},fail),A.onSnapshot(mine("chats"),s=>{$("msgs").innerHTML=A.chatHtml(A.newest(s),"reseller")},fail),A.onSnapshot(A.collection(db,"board"),s=>{board=A.newest(s);ranks()},fail),A.onSnapshot(A.doc(db,"points",uid),s=>{pts=s.data()||{};game();ranks()},fail),A.onSnapshot(A.collection(db,"products"),s=>{products=A.newest(s).filter(p=>p.active);list()},fail),
  A.onSnapshot(mine("orders"),s=>{orders=A.newest(s);draw()},fail),
  A.onSnapshot(mine("payouts"),s=>{pays=A.newest(s);draw()},fail),
  A.onSnapshot(A.query(A.collection(db,"notes"),A.where("to","in",[uid,"all"])),s=>{$("notes").innerHTML=A.newest(s).map(n=>`<div class="box">${esc(n.text)}</div>`).join("")||'<p class="empty">No notifications.</p>'},fail)];}
@@ -54,14 +54,14 @@ function profileCard(){if(!me)return;const k=typeof me.bank==="object"&&me.bank|
  +card("Contact",[["Phone",esc(me.phone)],["Email",esc(me.email)],["Joined",joined?new Date(joined).toLocaleDateString("en-GB"):""]])
  +card("Identity",[["Date of birth",esc(me.dob)],["NIC number",hide(me.nic)]])
  +card("Bank account",[["Holder name",esc(k.name)],["Bank",esc(k.bank)],["Branch",esc(k.branch)],["Account number",hide(k.acc)]])}
-function draw(){profileCard();game();$("insights").innerHTML=A.insights(orders,"Delivered sales",A.sales);$("stats").innerHTML=A.cards(A.money(orders,pays));
+function draw(){extras();profileCard();game();$("insights").innerHTML=A.insights(orders,"Delivered sales",A.sales);$("stats").innerHTML=A.cards(A.money(orders,pays));
  $("list").innerHTML=orders.filter(o=>A.match(o,$("q").value,$("fs").value)).map(o=>`<article class="card"><h3>${A.item(o)}</h3>${A.steps(o.status)}
  <p>${[o.customer,o.address,o.city].map(esc).join(", ")}<br>${[o.phone,o.phone2].filter(Boolean).map(esc).join(" / ")}</p>
- ${A.bill(o)}<p><b>${A.payText(o)}</b></p>${o.pay==="whatsapp"&&o.payStatus!=="approved"&&o.status==="pending"?(A.waSlip(o)?`<p><a class="wa" href="${A.waSlip(o)}" target="_blank" rel="noopener">Send slip on WhatsApp</a></p>`:`<p class="bad">WhatsApp isn't set up yet. Use Chat.</p>`):""}${o.pay==="online"&&o.payStatus==="rejected"&&o.status==="pending"?`<label>Upload a new slip<input type="file" accept="image/*" data-reslip="${o.id}"></label>`:""}<p>Your profit <b>${rs(A.profit(o))}</b><br>Ordered ${o.createdAt?.toDate().toLocaleString()??"now"}</p>
+ ${A.bill(o)}${o.status==="returned"&&o.returnFee?`<p class="bad">Return fee deducted: ${rs(o.returnFee)}</p>`:""}<p><b>${A.payText(o)}</b></p>${o.pay==="whatsapp"&&o.payStatus!=="approved"&&o.status==="pending"?(A.waSlip(o)?`<p><a class="wa" href="${A.waSlip(o)}" target="_blank" rel="noopener">Send slip on WhatsApp</a></p>`:`<p class="bad">WhatsApp isn't set up yet. Use Chat.</p>`):""}${o.pay==="online"&&o.payStatus==="rejected"&&o.status==="pending"?`<label>Upload a new slip<input type="file" accept="image/*" data-reslip="${o.id}"></label>`:""}<p>Your profit <b>${rs(A.profit(o))}</b><br>Ordered ${o.createdAt?.toDate().toLocaleString()??"now"}</p>
  ${o.waybill?`<p>Courier tracking number: <b>${esc(o.waybill)}</b></p>`:""}${o.note?`<p>Your note: ${esc(o.note)}</p>`:""}${o.reply?`<p class="box">Our note: ${esc(o.reply)}</p>`:""}<button data-pdf="${o.id}">Download PDF receipt</button> ${o.status==="pending"?`<button data-cancel="${o.id}">Cancel order</button>`:""}</article>`).join("")||'<p class="empty">No orders to show.</p>';
  $("pays").innerHTML=A.table(["Date","Amount","Note"],pays.map(p=>[p.createdAt?.toDate().toLocaleDateString()??"",rs(p.amount),esc(p.note)]));}
 let pts={},board=[];
-function ranks(){if(!me)return;const s=A.season(),g=board.find(x=>x.id==="gift"),gift=g&&g.season===s.key?g.gift:"",rows=board.filter(x=>x.season===s.key).sort((a,b)=>b.points-a.points||b.total-a.total),at=rows.findIndex(x=>x.id===uid);
+function ranks(){if(!me)return;extras();const s=A.season(),g=board.find(x=>x.id==="gift"),gift=g&&g.season===s.key?g.gift:"",rows=board.filter(x=>x.season===s.key).sort((a,b)=>b.points-a.points||b.total-a.total),at=rows.findIndex(x=>x.id===uid);
  $("season").innerHTML=`<h3>${s.key}: ${Math.ceil((s.end-Date.now())/864e5)} days left</h3>${gift?`<p>🎁 Winner's gift: <b>${esc(gift)}</b></p>`:"<br>"}Your username: <b>${esc(me.username||A.madeName(uid))}</b><br>${at<0?"Your rank appears soon.":at===0?"👑 You are leading. Keep going!":`You are ${A.medal(at)}. ${rows[at-1].points-rows[at].points+1} more points to move up.`}`;
  $("board").innerHTML=A.rankList(rows,uid);
  $("leagues").innerHTML=A.LEVELS.map(([min,name],k)=>`<p>${A.emblem(k)} <b>${name}</b>: from ${min} points${k===A.level(pts.points||0)?" (you are here)":""}</p>`).join("")}
@@ -80,7 +80,19 @@ function party(name){for(let k=0;k<60;k++){const c=document.createElement("i");c
 let cart=[];
 function calc(){const grams=cart.reduce((t,c)=>t+c.grams,0);
  $("calc").innerHTML=cart.length?A.bill({items:cart,delivery:A.delivery(grams)})+`Parcel weight: ${grams/1000} kg<br>Your profit: <b>${rs(A.profit({items:cart}))}</b><br>`+cart.map((c,n)=>`<button type="button" data-remove="${n}">Remove ${esc(c.product)}</button> `).join(""):"No items added yet."}
+let requests=[];
+function extras(){const due=A.money(orders,pays).due,waiting=requests.find(x=>x.status==="open"),c=board.find(x=>x.id==="challenge");
+ $("challenge").hidden=!c;if(c){const n=A.weekDone(orders);$("challenge").innerHTML=`<h3>This week's challenge</h3>${esc(c.reward)}<br><b>${n} of ${c.target}</b> delivered<div class="meter"><em style="width:${Math.min(100,n/c.target*100)}%"></em></div>`}
+ $("payout").innerHTML=`<h3>Payout</h3>${waiting?`Requested ${rs(waiting.amount)}. Waiting for payment.`:due>0?`<button type="button" id="ask">Request ${rs(due)}</button>`:"Nothing to request yet."}`}
+function shop(rows){$("shop").innerHTML=rows.map(p=>{const s=Object.values(p.stock||{}).reduce((t,v)=>t+v,0);return `<div class="card">${p.photo?`<img class="pic" src="${esc(p.photo)}" alt="">`:""}<b>${esc(p.code)} ${esc(p.name)}</b><br>${rs(p.price)}<br>${p.stock&&Object.keys(p.stock).length?(s>0?esc(A.stockText(p))+" in stock":'<span class="bad">Sold out</span>'):""}<br><button type="button" data-share="${p.id}">Share</button> <button type="button" data-pick="${p.id}">Order</button></div>`}).join("")}
+document.addEventListener("click",async e=>{const {share,pick}=e.target.dataset;
+ if(e.target.id==="ask"){e.target.disabled=true;A.addDoc(A.collection(db,"requests"),{uid,amount:A.money(orders,pays).due,status:"open",createdAt:A.serverTimestamp()}).catch(fail)}
+ if(pick){$("itemForm").elements.product.value=pick;opts();$("itemForm").scrollIntoView({behavior:"smooth"})}
+ if(share){const p=products.find(x=>x.id===share),price=prompt("Your selling price (Rs.)",p.price);if(!price)return;
+  const text=[p.name,"Rs. "+price,(p.colors||[]).join(", "),(p.sizes||[]).join(", "),p.photo].filter(Boolean).join("\n");
+  const wa=()=>window.open("https://wa.me/?text="+encodeURIComponent(text),"_blank");if(navigator.share)navigator.share({text}).catch(err=>{if(err.name!=="AbortError")wa()});else wa()}});
 function list(){const q=$("find").value.trim().toLowerCase();
+ shop(products.filter(p=>((p.code||"")+" "+p.name).toLowerCase().includes(q)));
  $("itemForm").elements.product.innerHTML=products.filter(p=>((p.code||"")+" "+p.name).toLowerCase().includes(q)).map(p=>`<option value="${p.id}">${p.code?esc(p.code)+" - ":""}${esc(p.name)} (${rs(p.price)}, ${p.weight/1000} kg)</option>`).join("")||'<option value="">No product found</option>';opts()}
 $("find").oninput=list;$("find").onkeydown=e=>{if(e.key==="Enter")e.preventDefault()};
 function opts(){const f=$("itemForm").elements,p=products.find(x=>x.id===f.product.value);
@@ -89,6 +101,8 @@ $("itemForm").onchange=e=>{if(e.target.name==="product")opts()};
 $("itemForm").onsubmit=e=>{e.preventDefault();const f=e.target.elements,p=products.find(x=>x.id===f.product.value),qty=+f.qty.value,sell=+f.sell.value;
  if(!p)return alert("No product selected.");if(cart.length>=5)return alert("Up to 5 items per order.");
  if(!Number.isInteger(qty)||sell<p.price)return alert("Your selling price cannot be below our price, "+rs(p.price)+".");
+ const have=A.left(p,f.color.value,f.size.value),inCart=cart.filter(c=>c.productId===p.id&&c.color===f.color.value&&c.size===f.size.value).reduce((t,c)=>t+c.qty,0);
+ if(have!==null&&qty+inCart>have)return alert("Only "+have+" left in stock.");
  cart.push({productId:p.id,code:p.code||"",product:p.name,color:f.color.value,size:f.size.value,qty,cost:p.price,sell,grams:p.weight*qty});e.target.reset();list()};
 $("order").onsubmit=async e=>{e.preventDefault();const f=e.target;if(!cart.length)return alert("Add at least one item first.");
  const grams=cart.reduce((t,c)=>t+c.grams,0),b=e.submitter;b.disabled=true;try{
